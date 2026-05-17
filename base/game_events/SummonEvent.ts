@@ -44,7 +44,9 @@ export class SummonEvent extends GameEvent {
         this.finish_events = [];
         finish_events?.forEach(event_info => {
             const event = this.data.game_event_manager.get_event_instance(event_info, this.type, this.origin_npc);
-            this.finish_events.push(event);
+            if (event) {
+                this.finish_events.push(event);
+            }
         });
     }
 

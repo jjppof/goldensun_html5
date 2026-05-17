@@ -74,6 +74,7 @@ export class NPC extends ControllableChar {
     };
     private sprite_misc_db_key: string;
     private _ignore_physics: boolean;
+    private _allow_physics_in_world_map: boolean;
     private _initial_x: number;
     private _initial_y: number;
     private _angle_direction: number;
@@ -161,6 +162,8 @@ export class NPC extends ControllableChar {
         affected_by_reveal,
         sprite_misc_db_key,
         ignore_physics,
+        allow_physics_in_world_map,
+        body_radius,
         visible,
         voice_key,
         max_distance,
@@ -240,6 +243,8 @@ export class NPC extends ControllableChar {
         }
         this.initially_visible = visible ?? true;
         this._ignore_physics = ignore_physics ?? false;
+        this._allow_physics_in_world_map = allow_physics_in_world_map ?? false;
+        this._body_radius = body_radius ?? false;
         this._events = [];
         this._after_psynergy_cast_events = {};
         this.set_events(events_info ?? [], after_psynergy_cast_events);
@@ -348,6 +353,11 @@ export class NPC extends ControllableChar {
     /** If true, this NPC won't have collision body. */
     get ignore_physics() {
         return this._ignore_physics;
+    }
+
+    /** If true, this NPC will have a body when in World Map mode. */
+    get allow_physics_in_world_map() {
+        return this._allow_physics_in_world_map;
     }
 
     /** Object that contains lists of Game Events to fired per psynergy after it finishes. Psynergy is the key, the list of events is the value of this object. */
@@ -982,21 +992,24 @@ export class NPC extends ControllableChar {
             this.reset_anchor("y");
         }
         this.sprite.body.clearShapes();
-        this._body_radius = this.data.dbs.npc_db[this.key_name].body_radius;
-        const width = this.body_radius << 1;
-        const polygon = mount_collision_polygon(
-            width,
-            -(width >> 1),
-            this.data.dbs.npc_db[this.key_name].collision_body_bevel
-        );
-        this.sprite.body.addPolygon(
-            {
-                optimalDecomp: false,
-                skipSimpleCheck: true,
-                removeCollinearPoints: false,
-            },
-            polygon
-        );
+        if (this.data.map.is_world_map) {
+            this.sprite.body.setCircle(this.body_radius, 0, 0);
+        } else {
+            const width = this.body_radius << 1;
+            const polygon = mount_collision_polygon(
+                width,
+                -(width >> 1),
+                this.data.dbs.npc_db[this.key_name].collision_body_bevel
+            );
+            this.sprite.body.addPolygon(
+                {
+                    optimalDecomp: false,
+                    skipSimpleCheck: true,
+                    removeCollinearPoints: false,
+                },
+                polygon
+            );
+        }
         if (this.active) {
             this.sprite.body.setCollisionGroup(this.data.collision.npc_collision_groups[this.base_collision_layer]);
         }

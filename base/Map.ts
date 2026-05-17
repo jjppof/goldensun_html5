@@ -999,8 +999,12 @@ export class Map {
      * @param collision_layer the collsion layer index.
      */
     config_all_bodies(collision_layer: number) {
+        this.npcs.forEach(npc => {
+            if (!this.is_world_map || npc.allow_physics_in_world_map) {
+                npc.config_body();
+            }
+        });
         if (!this.is_world_map) {
-            this.npcs.forEach(npc => npc.config_body());
             this.interactable_objects.forEach(interactable_obj => {
                 interactable_obj.config_body();
                 interactable_obj.check_psynergy_casted_on_restore();
@@ -1118,6 +1122,9 @@ export class Map {
             }
             const interaction_pattern = property_info.interaction_pattern ?? npc_db.interaction_pattern;
             const ignore_physics = property_info.ignore_physics ?? npc_db.ignore_physics;
+            const allow_physics_in_world_map =
+                property_info.allow_physics_in_world_map ?? npc_db.allow_physics_in_world_map;
+            const body_radius = property_info.body_radius ?? npc_db.body_radius;
             const voice_key = property_info.voice_key ?? npc_db.voice_key;
             const ignore_world_map_scale = property_info.ignore_world_map_scale ?? npc_db.ignore_world_map_scale;
             const enable_footsteps = property_info.enable_footsteps ?? this._show_footsteps;
@@ -1185,6 +1192,8 @@ export class Map {
                 property_info.affected_by_reveal,
                 property_info.sprite_misc_db_key,
                 ignore_physics,
+                allow_physics_in_world_map,
+                body_radius,
                 visible,
                 voice_key,
                 max_distance,

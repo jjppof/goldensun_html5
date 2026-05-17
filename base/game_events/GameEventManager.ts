@@ -350,6 +350,9 @@ export class GameEventManager {
      * @returns The GameEvent child class instance.
      */
     get_event_instance(info: any, event_origin: GameEventOrigin, entity_origin?: InteractableObjects | NPC) {
+        if (!info || Object.keys(info).length === 0) {
+            return null;
+        }
         switch (info.type) {
             case event_types.BATTLE:
                 return new BattleEvent(

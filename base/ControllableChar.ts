@@ -1221,6 +1221,7 @@ export abstract class ControllableChar {
         this.play_current_action();
         this.apply_speed();
         this.update_shadow();
+        this.update_half_crop();
         this.update_sweat_drops_position();
     }
 

@@ -35,7 +35,9 @@ export class GrantAbilityEvent extends GameEvent {
         if (finish_events !== undefined) {
             finish_events.forEach(event_info => {
                 const event = this.data.game_event_manager.get_event_instance(event_info, this.type, this.origin_npc);
-                this.finish_events.push(event);
+                if (event) {
+                    this.finish_events.push(event);
+                }
             });
         }
     }

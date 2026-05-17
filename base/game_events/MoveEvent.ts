@@ -74,7 +74,9 @@ export class MoveEvent extends GameEvent {
         if (finish_events !== undefined) {
             finish_events.forEach(event_info => {
                 const event = this.data.game_event_manager.get_event_instance(event_info, this.type, this.origin_npc);
-                this.finish_events.push(event);
+                if (event) {
+                    this.finish_events.push(event);
+                }
             });
         }
     }
@@ -127,9 +129,9 @@ export class MoveEvent extends GameEvent {
             (char as NPC).move_freely_in_event = false;
         }
 
-        if (this.is_npc && (char as NPC).ignore_physics) {
+        if (this.is_npc && ((char as NPC).ignore_physics || !(char as NPC).sprite?.body)) {
             this.data.logger.log_message(
-                `NPC ${char.key_name} needs to have a collision body to move. Please set "ignore_physics" to true.`
+                `NPC ${char.key_name} needs to have a collision body to move. Please check if "ignore_physics" to true or, if you're in world map, set "allow_physics_in_world_map" to true.`
             );
         }
 
