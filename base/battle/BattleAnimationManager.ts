@@ -18,7 +18,8 @@ const RECIPE_SUFFIX = "_battle_recipe";
 export class BattleAnimationManager {
     public game: Phaser.Game;
     public data: GoldenSun;
-    private animations: {[key: string]: BattleAnimation};
+    /** A fighter can use the same animation more than once in a round, so each key has a list. */
+    private animations: {[key: string]: BattleAnimation[]};
     private not_available: Set<string>;
     private render_functions: Function[];
 
@@ -119,13 +120,15 @@ export class BattleAnimationManager {
         const animation_recipe = editor_recipe ? editor_recipe : this.game.cache.getJSON(recipe_key);
         if (animation_recipe) {
             const key = `${battle_anim_key}/${caster_battle_key}`;
-            this.animations[key] = BattleAnimationManager.get_animation_instance(
+            const animation = BattleAnimationManager.get_animation_instance(
                 this.game,
                 this.data,
                 animation_recipe,
                 mirrored_animation
             );
-            return this.animations[key];
+            this.animations[key] ??= [];
+            this.animations[key].push(animation);
+            return animation;
         } else {
             this.not_available.add(battle_anim_key);
             return null;
@@ -141,7 +144,7 @@ export class BattleAnimationManager {
 
     get_animation(battle_anim_key, caster_battle_key) {
         const key = `${battle_anim_key}/${caster_battle_key}`;
-        if (key in this.animations) return this.animations[key];
+        if (key in this.animations) return this.animations[key][this.animations[key].length - 1];
         return null;
     }
 
@@ -160,9 +163,11 @@ export class BattleAnimationManager {
     ) {
         const key = `${battle_anim_key}/${caster_battle_key}`;
         if (!(key in this.animations)) return;
+        const animation = this.animations[key].pop();
+        if (!this.animations[key].length) delete this.animations[key];
         const sprite_key = battle_anim_key + ANIMATION_SUFFIX;
         await this.play_animation(
-            this.animations[key],
+            animation,
             caster_sprite,
             targets_sprites,
             allies_sprites,
@@ -174,7 +179,6 @@ export class BattleAnimationManager {
             target_dodged,
             ability_had_no_effect
         );
-        delete this.animations[key];
     }
 
     async play_animation(

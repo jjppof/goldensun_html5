@@ -54,5 +54,4 @@ The opposite also happens: the battle doesn't wait for a `stage_angle_sequence` 
 ## Known limits
 
 - `"color": "element"` works only in the casting recipes of `common_abilities_animations/`. Other recipes aren't told the ability's element.
-- If a fighter uses the same animation twice in one round, the second time shows "Animation for ... not available", because `play()` in `BattleAnimationManager.ts` discards it after the first.
 - `ignore_if_dodge` has no effect on abilities that deal damage: `apply_damage()` in `Battle.ts` clears the `dodged` flag before the animation reads it.

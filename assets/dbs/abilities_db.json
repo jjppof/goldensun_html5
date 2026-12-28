@@ -944,7 +944,7 @@
             }
         ],
         "ability_category": "psynergy",
-        "battle_animation_key": "Impact",
+        "battle_animation_key": "impact",
         "priority_move": false,
         "msg_type": "cast"
     },{

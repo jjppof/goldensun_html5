@@ -2166,10 +2166,10 @@ export class Map {
         }
 
         if (this.sprite.properties?.expected_party_level) {
-            if (typeof this.sprite.properties.background_key === "number") {
+            if (typeof this.sprite.properties.expected_party_level === "number") {
                 this.expected_party_level = parseInt(this.sprite.properties.expected_party_level);
             } else {
-                this.data.logger.log_message("Map background_key property must be an integer.");
+                this.data.logger.log_message("Map expected_party_level property must be an integer.");
             }
         }
 
