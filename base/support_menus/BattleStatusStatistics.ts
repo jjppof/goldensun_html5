@@ -40,8 +40,8 @@ export class BattleStatusStatistics extends StatusComponent {
             line2: "Cure with Elixer or Restore.",
         },
         [temporary_status.DEATH_CURSE]: {
-            line1: (turns: number) => `You will be downed in ${turns} turns.`,
-            line2: "Cure wth Elixer or Restore.",
+            line1: (turns: number) => `You will be downed in ${turns} ${turns === 1 ? "turn" : "turns"}.`,
+            line2: "Cure with Elixer or Restore.",
         },
         [permanent_status.DOWNED]: {
             line1: "You are down. Heal at a Sanctum",
@@ -165,6 +165,9 @@ export class BattleStatusStatistics extends StatusComponent {
         let cursor_x = 0;
         let cursor_y = 0;
 
+        //after switching characters, the cursor may be past the last effect
+        this.current_col = Math.min(this.current_col, Math.max(this.battle_status_effects.length, 1));
+
         if (this.current_col === 0) {
             highlight.x = BattleStatusStatistics.HIGHLIGHT[this.current_line].X;
             highlight.y = BattleStatusStatistics.HIGHLIGHT[this.current_line].Y;
@@ -264,7 +267,8 @@ export class BattleStatusStatistics extends StatusComponent {
                         line2: BattleStatusStatistics.BattleBuffMsgs[effect.properties.modifier][effect.key].line2,
                     };
 
-                    const value = effect.properties.value ? effect.properties.value : 0;
+                    //the message already says whether it's a boost or a drop
+                    const value = effect.properties.value ? Math.abs(effect.properties.value as number) : 0;
                     msgs.line1 = msgs.line1(value);
                 }
                 this.update_description(msgs.line1, msgs.line2);

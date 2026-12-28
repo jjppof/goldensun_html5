@@ -411,7 +411,7 @@ export class BattleStatusWindow {
         const effects = [];
 
         for (let index in status_effects) {
-            const effect: BattleStatusEffect = {key: null, properties: null};
+            const effect: BattleStatusEffect = {key: null, properties: {}};
 
             effect.key = status_effects[index];
 
@@ -426,7 +426,7 @@ export class BattleStatusWindow {
         }
 
         for (let index in buffs_debuffs) {
-            const effect: BattleStatusEffect = {key: null, properties: {value: null}};
+            const effect: BattleStatusEffect = {key: null, properties: {}};
 
             let modifier = null;
 
@@ -436,7 +436,7 @@ export class BattleStatusWindow {
                         if (modifier === null) {
                             modifier = "down";
                         } else if (modifier === "up") {
-                            modifier === "up_down";
+                            modifier = "up_down";
                         }
                     } else if (buffs_debuffs[index].value[elements[element]] > 0) {
                         if (modifier === null) {
@@ -447,7 +447,7 @@ export class BattleStatusWindow {
                     }
                 }
             } else if (buffs_debuffs[index].stat in effect_type_stat) {
-                const effect_value = effect.properties.value as number;
+                const effect_value = buffs_debuffs[index].value as number;
                 if (effect_value >= 0) modifier = "up";
                 else modifier = "down";
             }
