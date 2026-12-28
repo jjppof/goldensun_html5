@@ -46,12 +46,10 @@ The wiki documents nearly every recipe property on `Battle-animations`, particle
 The battle continues only when every step has finished. These never do:
 
 - a `play_sequence` entry with both `repeat` and `wait` set to true
-- `wait_for_index` pointing at an entry that repeats, or that was skipped by `ignore_if_dodge` or `ignore_if_no_effect`
+- `wait_for_index` pointing at an entry that repeats
 - a `blink_sequence` entry without `count`
-
-The opposite also happens: the battle doesn't wait for a `stage_angle_sequence` entry that has a `start_delay`. If the camera turn is the last step, it gets cut off.
 
 ## Known limits
 
 - `"color": "element"` works only in the casting recipes of `common_abilities_animations/`. Other recipes aren't told the ability's element.
-- `ignore_if_dodge` has no effect on abilities that deal damage: `apply_damage()` in `Battle.ts` clears the `dodged` flag before the animation reads it.
+- With `"sprite_index": "targets"`, `ignore_if_dodge` leaves out only the targets that dodged. With any other sprite, the entry is skipped only if all of them did.

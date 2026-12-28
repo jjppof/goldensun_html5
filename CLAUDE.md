@@ -12,6 +12,7 @@ It checks types, formatting and JSON, boots the game without a window, fails on 
 
 ## Rules
 
+- Always prefer to make things work like the original Golden Sun games. The exception is the enemy AI, which can be different and smarter.
 - Import project files by relative path. `from "NPC"` passes the type check, but webpack can't resolve it, so it only works for types.
 - `snake_case` for variables, functions and properties, `PascalCase` for types and classes. No abbreviations. Prefer an `enum` over repeated string literals.
 - Run `npm run format` before staging. The pre-commit hook formats files but doesn't stage the result, and CI rejects unformatted code.
