@@ -41,8 +41,11 @@ export const WAKE_UP_CHANCE = 1 / 4;
 /** Ailments and drops of stats can't end early while they have more turns left than this. */
 export const EARLY_END_MAX_TURNS = 5;
 
-/** With this luck or more, a target is immune to poison, venom, haunt and death curse. */
+/** With this luck or more, a target is immune to poison, venom, haunt, death curse and to being downed at once. */
 export const LUCK_IMMUNITY = 40;
+
+/** The chance that a haunted fighter pays for the damage that it does to a target. */
+export const HAUNT_DAMAGE_CHANCE = 1 / 4;
 
 /** The elemental power that items have, whoever uses them. */
 export const ITEM_POWER = 100;
@@ -176,6 +179,15 @@ export class BattleFormulas {
         return ((poison_factor * player.max_hp) / 10) | 0;
     }
 
+    /**
+     * Rolls the damage that a haunted fighter takes because of the one that it did to a target.
+     * @param loss the HP or PP that the target lost.
+     */
+    static haunt_damage(loss: number) {
+        if (loss <= 0 || Math.random() >= HAUNT_DAMAGE_CHANCE) return 0;
+        return Math.max(loss >> 2, 1);
+    }
+
     static summon_power(djinn_number: number) {
         djinn_number = _.clamp(djinn_number, 0, 4);
         return (djinn_number * djinn_number + djinn_number) * 5;
@@ -245,7 +257,9 @@ export class BattleFormulas {
 
         const ratios = Ability.get_diminishing_ratios(ability.type, ability.range, ability.use_diminishing_ratio);
         damage = (damage * ratios[magnitude]) | 0;
-        damage += variation();
+        if (!ability.affects_pp) {
+            damage += ability.type === ability_types.HEALING ? -variation() : variation();
+        }
         return damage;
     }
 }

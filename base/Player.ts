@@ -75,7 +75,6 @@ export const effect_type_extra_stat: {[effect_type in effect_types]?: main_stats
 export const effect_type_elemental_stat: {[effect_type in effect_types]?: elemental_stats} = {
     [effect_types.POWER]: elemental_stats.POWER,
     [effect_types.RESIST]: elemental_stats.RESIST,
-    [effect_types.ELEMENTAL_LEVEL]: elemental_stats.LEVEL,
 };
 
 type StatusMessages = {[status in permanent_status | temporary_status]?: (target: Player) => string};
@@ -223,10 +222,12 @@ export abstract class Player {
     public max_pp: number;
     /** The player current PP. */
     public current_pp: number;
-    /** The player HP recovery points. */
+    /** The HP that the player recovers at the end of each battle round. */
     public hp_recovery: number;
-    /** The player PP recovery points. */
+    /** The PP that the player recovers at the end of each battle round. */
     public pp_recovery: number;
+    /** The HP and PP recovery points before applying effects. */
+    public base_recovery: {[recovery_stat in recovery_stats]: number};
     /** The player attack points. */
     public atk: number;
     /** The player defense points. */
@@ -298,6 +299,10 @@ export abstract class Player {
         this.elemental_current[elemental_stats.LEVEL] = _.cloneDeep(this.elemental_current[elemental_stats.POWER]);
         this.extra_turns = 0;
         this.paralyzed_by_effect = false;
+        this.base_recovery = {
+            [recovery_stats.HP_RECOVERY]: 0,
+            [recovery_stats.PP_RECOVERY]: 0,
+        };
         this.init_effect_turns_count();
     }
 
@@ -333,6 +338,31 @@ export abstract class Player {
 
     apply_turns_count_value() {
         this.turns = this.base_turns + this.extra_turns;
+    }
+
+    /** Updates what this player recovers at the end of each battle round. */
+    update_recovery() {
+        this.hp_recovery = this.base_recovery.hp_recovery;
+        this.pp_recovery = this.base_recovery.pp_recovery;
+        this.effects.forEach(effect => {
+            if (effect.type === effect_types.HP_RECOVERY || effect.type === effect_types.PP_RECOVERY) {
+                effect.apply_effect();
+            }
+        });
+        this.hp_recovery = Math.max(this.hp_recovery, 0);
+        this.pp_recovery = Math.max(this.pp_recovery, 0);
+    }
+
+    /**
+     * Changes the current HP or PP in proportion to a change of its max value. If there was some left, at least 1 stays.
+     * @param max_stat the max stat that changed.
+     * @param previous_max its value before the change.
+     */
+    protected scale_current_stat(max_stat: main_stats.MAX_HP | main_stats.MAX_PP, previous_max: number) {
+        const current_stat = current_main_stat_map[max_stat];
+        if (!this[current_stat] || this[max_stat] === previous_max) return;
+        const scaled_value = Math.round((this[current_stat] * this[max_stat]) / previous_max);
+        this[current_stat] = Math.min(Math.max(scaled_value, 1), this[max_stat]);
     }
 
     /**

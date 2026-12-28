@@ -442,15 +442,10 @@ export class ItemPsynergyChooseWindow {
         description_window_text: TextObj
     ) {
         if (ability.type === ability_types.HEALING) {
-            const value = BattleFormulas.get_damage(
-                ability,
-                caster,
-                dest_char,
-                1,
-                undefined,
-                undefined,
-                !this.is_psynergy_window
-            );
+            //outside of battle, healing has no random part
+            const healer = this.is_psynergy_window ? caster : null;
+            const recovery = BattleFormulas.heal_ability(healer, ability.ability_power, ability.element) | 0;
+            const stat_name = ability.affects_pp ? "PP" : "HP";
             const current_prop = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
             const max_prop = ability.affects_pp ? main_stats.MAX_PP : main_stats.MAX_HP;
             if (dest_char.has_permanent_status(permanent_status.DOWNED)) {
@@ -461,18 +456,18 @@ export class ItemPsynergyChooseWindow {
                 );
                 return false;
             } else if (dest_char[max_prop] > dest_char[current_prop]) {
-                dest_char.current_hp = _.clamp(dest_char[current_prop] - value, 0, dest_char[max_prop]);
+                dest_char[current_prop] = Math.min(dest_char[current_prop] + recovery, dest_char[max_prop]);
                 if (dest_char[max_prop] === dest_char[current_prop]) {
                     this.set_description_window_text(
                         description_window,
                         description_window_text,
-                        "You recovered all HP!"
+                        `You recovered all ${stat_name}!`
                     );
                 } else {
                     this.set_description_window_text(
                         description_window,
                         description_window_text,
-                        `You recovered ${-value}HP!`
+                        `You recovered ${recovery}${stat_name}!`
                     );
                 }
                 return true;
@@ -480,7 +475,7 @@ export class ItemPsynergyChooseWindow {
                 this.set_description_window_text(
                     description_window,
                     description_window_text,
-                    `Your ${ability.affects_pp ? "PP" : "HP"} is maxed out!`
+                    `Your ${stat_name} is maxed out!`
                 );
                 return false;
             }

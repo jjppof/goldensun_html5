@@ -1,4 +1,4 @@
-import {Player, fighter_types, main_stats, elemental_stats} from "./Player";
+import {Player, fighter_types, main_stats, elemental_stats, recovery_stats} from "./Player";
 import {ElementalValues, ordered_elements} from "./utils";
 import * as _ from "lodash";
 import * as numbers from "./magic_numbers";
@@ -60,8 +60,6 @@ export class Enemy extends Player {
     public item_reward_chance: number;
     public exp_reward: number;
     public class: Classes;
-    public current_hp_recovery: number;
-    public current_pp_recovery: number;
     public weight_pick_random_ability: number;
     public weight_recover_ailment: number;
     public weight_recover_hp: number;
@@ -77,8 +75,8 @@ export class Enemy extends Player {
         this.base_turns = this.turns;
         this.current_hp = enemy_data.max_hp;
         this.current_pp = enemy_data.max_pp;
-        this.hp_recovery = enemy_data.hp_recovery;
-        this.pp_recovery = enemy_data.pp_recovery;
+        this.base_recovery[recovery_stats.HP_RECOVERY] = enemy_data.hp_recovery;
+        this.base_recovery[recovery_stats.PP_RECOVERY] = enemy_data.pp_recovery;
         this.base_stats = {};
         [
             main_stats.MAX_HP,
@@ -91,7 +89,7 @@ export class Enemy extends Player {
             this.base_stats[stat] = enemy_data[stat];
             this[stat] = enemy_data[stat];
         });
-        this.items = enemy_data.items;
+        this.items = enemy_data.items.map(item => ({...item})); //using an item changes its quantity
         this.abilities = enemy_data.abilities;
         this.coins_reward = enemy_data.coins_reward;
         this.item_reward = enemy_data.item_reward;
@@ -128,6 +126,7 @@ export class Enemy extends Player {
         this.effects = [];
         this.fled = false;
         this.set_base_attributes();
+        this.update_recovery();
     }
 
     set_base_attributes() {
@@ -142,8 +141,6 @@ export class Enemy extends Player {
             this[stat] = this.before_buff_stats[stat] = this.base_stats[stat];
             this.buff_stats[stat] = 0;
         });
-        this.current_hp_recovery = this.hp_recovery;
-        this.current_pp_recovery = this.pp_recovery;
         this.extra_turns = 0;
         for (let element of ordered_elements) {
             this.elemental_current[elemental_stats.POWER][element] = this.elemental_before_buff[elemental_stats.POWER][
@@ -160,12 +157,15 @@ export class Enemy extends Player {
     }
 
     update_all() {
+        const previous_max_hp = this.max_hp;
+        const previous_max_pp = this.max_pp;
         this.set_base_attributes();
         this.effects.forEach(effect => {
             switch (effect.type) {
+                case effect_types.MAX_HP:
+                case effect_types.MAX_PP:
                 case effect_types.POWER:
                 case effect_types.RESIST:
-                case effect_types.ELEMENTAL_LEVEL:
                 case effect_types.ATTACK:
                 case effect_types.DEFENSE:
                 case effect_types.AGILITY:
@@ -181,6 +181,9 @@ export class Enemy extends Player {
         this.luk += this.buff_stats.luk;
         this.max_hp += this.buff_stats.max_hp;
         this.max_pp += this.buff_stats.max_pp;
+        this.scale_current_stat(main_stats.MAX_HP, previous_max_hp);
+        this.scale_current_stat(main_stats.MAX_PP, previous_max_pp);
+        this.update_recovery();
         for (let i = 0; i < ordered_elements.length; ++i) {
             const element = ordered_elements[i];
             this.elemental_current[elemental_stats.POWER][element] +=

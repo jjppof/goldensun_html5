@@ -198,11 +198,11 @@ export function direction_range(direction: directions): directions[] {
 }
 
 /**
- * Returns a random number from 0 to 4.
- * @returns  Random number from 0 to 4
+ * Returns the random part that damage, healing and other values have.
+ * @returns  Random number from 0 to 3
  */
 export function variation() {
-    return _.random(0, 4);
+    return _.random(0, 3);
 }
 
 /**

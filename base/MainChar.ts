@@ -178,8 +178,6 @@ export class MainChar extends Player {
         this.main_stats_curve[main_stats.DEFENSE] = def_curve;
         this.main_stats_curve[main_stats.AGILITY] = agi_curve;
         this.main_stats_curve[main_stats.LUCK] = luk_curve;
-        this.hp_recovery = 0;
-        this.pp_recovery = 0;
         this._items = items as ItemSlot[]; //init_items sets the missing quantities
         this.equipped_abilities = [];
         this._learnt_abilities = [];
@@ -361,7 +359,12 @@ export class MainChar extends Player {
             return return_data;
         }
         this.current_exp += value;
-        this.level = _.findIndex(this.exp_curve, exp => exp > this.current_exp);
+        //at the last level, the experience stops before the one of the next level
+        const max_level = Math.min(this.data.info.party_data.max_chars_level, this.exp_curve.length);
+        if (this.current_exp >= this.exp_curve[max_level]) {
+            this.current_exp = this.exp_curve[max_level] - 1;
+        }
+        this.level = _.findLastIndex(this.exp_curve, exp => exp <= this.current_exp) + 1;
         this.update_all();
         return_data.after = {
             level: this.level,
@@ -837,14 +840,14 @@ export class MainChar extends Player {
             if (this[current_key] === undefined) {
                 this[current_key] = this[stat];
             } else {
-                this[current_key] = Math.round((this[current_key] * this[stat]) / previous_value);
+                this.scale_current_stat(stat as main_stats.MAX_HP | main_stats.MAX_PP, previous_value);
             }
         }
         return 0;
     }
 
     /**
-     * Updates all main stats of this char.
+     * Updates all main stats of this char, and what it recovers in battle.
      */
     update_attributes() {
         this.set_main_stat(main_stats.MAX_HP);
@@ -853,6 +856,7 @@ export class MainChar extends Player {
         this.set_main_stat(main_stats.DEFENSE);
         this.set_main_stat(main_stats.AGILITY);
         this.set_main_stat(main_stats.LUCK);
+        this.update_recovery();
     }
 
     /**

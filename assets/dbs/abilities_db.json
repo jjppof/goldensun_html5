@@ -341,9 +341,7 @@
         "is_field_psynergy": false,
         "effects": [{
             "type": "extra_max_pp",
-            "quantity": 6,
-            "operator": "plus",
-            "variation_on_final_result": true,
+            "expression": "x + 5 + round(2 * r)",
             "usage": "on_use"
         }],
         "ability_category": "item",
@@ -2123,7 +2121,7 @@
         "type": "effect_only",
         "element": "mars",
         "battle_target": "ally",
-        "range": 1,
+        "range": "all",
         "pp_cost": 0,
         "ability_power": 0,
         "effects_outside_battle": false,
@@ -2132,9 +2130,10 @@
         "effects": [
             {
                 "type": "current_pp",
-                "quantity": 1.07,
+                "quantity": 0.07,
                 "operator": "times",
-                "usage": "on_use"
+                "usage": "on_use",
+                "relative_to_property": "max_pp"
             }
         ],
         "ability_category": "djinn",
@@ -3343,8 +3342,7 @@
                 "quantity": 0.7,
                 "operator": "times",
                 "usage": "on_use",
-                "relative_to_property": "max_hp",
-                "show_msg": false
+                "relative_to_property": "max_hp"
             }
         ],
         "ability_category": "djinn",

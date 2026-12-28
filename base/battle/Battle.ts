@@ -62,6 +62,8 @@ type StageMessage = {
     update_pose?: Enemy | MainChar;
     /** A fighter that ran out of HP. */
     defeated?: Enemy | MainChar;
+    /** What the log says about it, instead of the usual text. */
+    defeat_msg?: string;
     update_chars_info?: boolean;
 };
 
@@ -496,11 +498,13 @@ export class Battle extends BattleBase {
         action.cast_animation_type = battle_animation?.cast_type;
     }
 
-    async check_downed(target: Enemy | MainChar) {
+    async check_downed(target: Enemy | MainChar, msg = on_catch_status_msg[permanent_status.DOWNED](target)) {
         if (target.current_hp === 0 && !target.is_downed()) {
             await this.down_a_char(target);
-            await this.battle_log.add(on_catch_status_msg[permanent_status.DOWNED](target));
-            await this.wait_for_key();
+            if (msg) {
+                await this.battle_log.add(msg);
+                await this.wait_for_key();
+            }
         }
     }
 
@@ -547,7 +551,7 @@ export class Battle extends BattleBase {
                 await this.wait_for_key();
             }
             if (message.defeated) {
-                await this.check_downed(message.defeated);
+                await this.check_downed(message.defeated, message.defeat_msg);
             }
         }
     }
@@ -732,11 +736,17 @@ export class Battle extends BattleBase {
         //checks if target will dodge attack and plays dodge animation
         this.check_for_attack_dodge(action, ability);
 
+        //an effect that downs its targets at once goes with the damage, since they don't take it
+        const does_damage = ![ability_types.UTILITY, ability_types.EFFECT_ONLY].includes(ability.type);
+        const [downing_effects, on_use_effects] = _.partition(
+            ability.effects.filter(effect => effect.usage === effect_usages.ON_USE),
+            effect => does_damage && Effect.downs(effect) && !effect.on_caster
+        );
+
         //apply ability damage
-        let damage_messages: StageMessage[] = [];
-        if (![ability_types.UTILITY, ability_types.EFFECT_ONLY].includes(ability.type)) {
-            damage_messages = this.apply_damage(action, ability);
-        }
+        const damage_result = does_damage
+            ? this.apply_damage(action, ability, downing_effects)
+            : {messages: [], haunt_damage: 0};
 
         //check whether a party is defeated due to damages
         this.check_parties();
@@ -744,11 +754,7 @@ export class Battle extends BattleBase {
         //apply ability effects
         let effects_result: ReturnType<Battle["apply_effects"]> = null;
         if (this.battle_phase !== battle_phases.END) {
-            effects_result = this.apply_effects(
-                action,
-                ability,
-                ability.effects.filter(effect => effect.usage === effect_usages.ON_USE)
-            );
+            effects_result = this.apply_effects(action, ability, on_use_effects);
             ability.effects
                 .filter(effect => effect.usage === effect_usages.BATTLE_ROUND_END)
                 .forEach(effect => {
@@ -764,7 +770,7 @@ export class Battle extends BattleBase {
         await this.play_battle_animation(action, ability, effects_result?.had_no_effect);
 
         //shows the damage on stage
-        await this.show_on_stage(damage_messages);
+        await this.show_on_stage(damage_result.messages);
 
         if (this.battle_phase === battle_phases.END) {
             this.check_phases();
@@ -792,6 +798,9 @@ export class Battle extends BattleBase {
 
         //some checks related to items
         await this.apply_item_ability_side_effects(action);
+
+        //check for haunt damage
+        await this.check_haunt_damage(action, damage_result.haunt_damage);
 
         //check for poison damage
         await this.check_poison_damage(action);
@@ -865,9 +874,12 @@ export class Battle extends BattleBase {
     /**
      * Applies the damage of an ability to its targets. The HP changes at once, but what has to be shown is returned, to show
      * it after the animation.
+     * @param downing_effects the effects that may down a target at once, instead of doing damage to it.
+     * @returns what has to be shown, and the damage that the caster takes at the end of its action if it's haunted.
      */
-    apply_damage(action: PlayerAbility, ability: Ability): StageMessage[] {
+    apply_damage(action: PlayerAbility, ability: Ability, downing_effects: EffectData[] = []) {
         let increased_crit: number;
+        let haunt_damage = 0;
         const messages: StageMessage[] = [];
 
         if (ability.has_critical) {
@@ -897,6 +909,13 @@ export class Battle extends BattleBase {
                 continue;
             }
 
+            downing_effects.forEach(effect => {
+                messages.push(...(this.apply_effect_to_target(action, ability, effect, target_info) ?? []));
+            });
+            if (target_instance.current_hp === 0) {
+                continue;
+            }
+
             let djinn_used: number;
             if (ability.type === ability_types.SUMMON) {
                 djinn_used = _.sum(_.values(this.data.info.summons_list[ability.key_name].requirements));
@@ -917,6 +936,9 @@ export class Battle extends BattleBase {
                         damage = effect.apply_effect(damage).after;
                     }
                 });
+            }
+            if ([ability_types.ADDED_DAMAGE, ability_types.MULTIPLIER].includes(ability.type)) {
+                damage = Math.max(damage, 1); //an attack always does some damage
             }
 
             const current_property = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
@@ -978,9 +1000,13 @@ export class Battle extends BattleBase {
                 this.on_going_effects = _.difference(this.on_going_effects, removed_effects);
                 messages.push({msg: on_remove_status_msg[temporary_status.SLEEP](target_instance)});
             }
+
+            if (action.caster.has_permanent_status(permanent_status.HAUNT)) {
+                haunt_damage += BattleFormulas.haunt_damage(previous_value - target_instance[current_property]);
+            }
         }
 
-        return messages;
+        return {messages: messages, haunt_damage: haunt_damage};
     }
 
     /** Rolls whether a target that was hit wakes up. It can't in the same round that it fell asleep. */
@@ -1211,32 +1237,40 @@ export class Battle extends BattleBase {
         }
     }
 
-    async check_poison_damage(action: PlayerAbility) {
-        const poison_status = action.caster.is_poisoned();
-        if (poison_status) {
-            let damage = BattleFormulas.battle_poison_damage(action.caster, poison_status);
-            if (damage > action.caster.current_hp) {
-                damage = action.caster.current_hp;
-            }
-
-            action.caster.current_hp = _.clamp(action.caster.current_hp - damage, 0, action.caster.max_hp);
-            const poison_name = poison_status === permanent_status.POISON ? "poison" : "venom";
-
-            let player_sprite: PlayerSprite;
-            if (action.caster.fighter_type === fighter_types.ALLY) {
-                player_sprite = this.allies_info.find(ally => ally.instance.key_name === action.caster.key_name).sprite;
-            } else {
-                player_sprite = this.enemies_info.find(enemy => enemy.battle_key === action.caster_battle_key).sprite;
-            }
-            const previous_action = player_sprite.action;
-            player_sprite.set_action(battle_actions.DAMAGE);
-            await this.battle_log.add(`The ${poison_name} does ${damage.toString()} damage to ${action.caster.name}!`);
-            this.battle_menu.chars_status_window.update_chars_info();
-
-            await this.wait_for_key();
-            player_sprite.set_action(previous_action);
-            await this.check_downed(action.caster);
+    /** Takes the HP that a haunted fighter pays for the damage that it did. */
+    async check_haunt_damage(action: PlayerAbility, damage: number) {
+        if (damage > 0 && !action.caster.is_downed()) {
+            await this.hurt_after_action(
+                action.caster,
+                damage,
+                `A curse does ${damage} damage to ${action.caster.name}!`
+            );
         }
+    }
+
+    async check_poison_damage(action: PlayerAbility) {
+        const caster = action.caster;
+        const poison_status = caster.is_poisoned();
+        if (poison_status && !caster.is_downed()) {
+            const damage = Math.min(BattleFormulas.battle_poison_damage(caster, poison_status), caster.current_hp);
+            const poison_name = poison_status === permanent_status.POISON ? "poison" : "venom";
+            await this.hurt_after_action(caster, damage, `The ${poison_name} does ${damage} damage to ${caster.name}!`);
+        }
+    }
+
+    /** Takes HP from a fighter because of an ailment, at the end of its action. */
+    async hurt_after_action(fighter: Enemy | MainChar, damage: number, msg: string) {
+        fighter.current_hp = Math.max(fighter.current_hp - damage, 0);
+
+        const sprite = this.get_sprite(fighter);
+        const previous_action = sprite.action;
+        sprite.set_action(battle_actions.DAMAGE);
+        await this.battle_log.add(msg);
+        this.battle_menu.chars_status_window.update_chars_info();
+
+        await this.wait_for_key();
+        sprite.set_action(previous_action);
+        await this.check_downed(fighter);
     }
 
     async check_death_curse(action: PlayerAbility) {
@@ -1294,7 +1328,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         }
 
         //the others don't depend on the targets, or are applied in another function
-        const target_effects = effects.filter(effect => {
+        const effects_to_apply = effects.filter(effect => {
             return ![
                 effect_types.END_THE_ROUND,
                 effect_types.FLEE,
@@ -1302,20 +1336,28 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 effect_types.DAMAGE_INPUT,
             ].includes(effect.type);
         });
-        if (!target_effects.length) {
+        if (!effects_to_apply.length) {
             return result;
         }
 
-        const revives = (effect: EffectData) =>
-            effect.type === effect_types.PERMANENT_STATUS &&
-            effect.status_key_name === permanent_status.DOWNED &&
-            !effect.add_status;
-        const is_revive_ability = target_effects.some(revives);
-        let affected_targets = 0;
-        let unaffected_targets = 0;
+        const [caster_effects, target_effects] = _.partition(effects_to_apply, effect => effect.on_caster);
+        let affected_fighters = 0;
+        let unaffected_fighters = 0;
+        const apply_to = (fighter_info: Target, fighter_effects: EffectData[]) => {
+            const messages = this.apply_effects_to_target(action, ability, fighter_effects, fighter_info);
+            if (messages) {
+                ++affected_fighters;
+                result.messages.push(...messages);
+            } else {
+                ++unaffected_fighters;
+                //an attack doesn't tell that its added effect failed
+                if (ability.type === ability_types.EFFECT_ONLY) {
+                    result.messages.push({msg: `But it has no effect on ${fighter_info.target.instance.name}!`});
+                }
+            }
+        };
 
-        for (let j = 0; j < action.targets.length; ++j) {
-            const target_info = action.targets[j];
+        for (const target_info of action.targets) {
             if (target_info.magnitude === null) {
                 continue;
             }
@@ -1335,40 +1377,64 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 continue;
             }
 
-            let was_affected = false;
-            const was_downed = target_instance.is_downed();
-            for (const effect_obj of target_effects) {
-                if (is_revive_ability && !revives(effect_obj)) {
-                    //nothing else works on a target that couldn't be revived
-                    if (target_instance.is_downed()) continue;
-                    //the HP is only for who was revived
-                    if (!was_downed && effect_obj.type === effect_types.CURRENT_HP) continue;
-                }
-
-                const messages = this.apply_effect_to_target(action, ability, effect_obj, target_info);
-                if (messages) {
-                    was_affected = true;
-                    result.messages.push(...messages);
-                }
-            }
-            const buffs_to_remove = target_effects.filter(effect => effect.remove_buff);
-            if (buffs_to_remove.length && !target_instance.is_downed()) {
-                was_affected = true;
-                result.messages.push(this.remove_buffs(target_instance, buffs_to_remove));
-            }
-
-            if (was_affected) {
-                ++affected_targets;
-            } else {
-                ++unaffected_targets;
-                //an attack doesn't tell that its added effect failed
-                if (ability.type === ability_types.EFFECT_ONLY) {
-                    result.messages.push({msg: `But it has no effect on ${target_instance.name}!`});
-                }
+            if (target_effects.length) {
+                apply_to(target_info, target_effects);
             }
         }
-        result.had_no_effect = unaffected_targets > 0 && affected_targets === 0;
+
+        //the caster gets its effects once, no matter how many targets were hit, but not if all of them dodged
+        const has_hit = !action.targets.length || action.targets.some(info => info.magnitude !== null && !info.dodged);
+        if (caster_effects.length && has_hit && action.caster.current_hp > 0) {
+            const caster_info = {instance: action.caster, battle_key: action.caster_battle_key};
+            apply_to({magnitude: 1, target: caster_info}, caster_effects);
+        }
+
+        result.had_no_effect = unaffected_fighters > 0 && affected_fighters === 0;
         return result;
+    }
+
+    /**
+     * Applies the effects of an ability to one of its targets.
+     * @returns what has to be shown, or null if none of them had effect.
+     */
+    apply_effects_to_target(
+        action: PlayerAbility,
+        ability: Ability,
+        effects: EffectData[],
+        target_info: Target
+    ): StageMessage[] {
+        const target_instance = target_info.target.instance;
+        const was_downed = target_instance.is_downed();
+        const is_revive_ability = effects.some(Effect.revives);
+        const messages: StageMessage[] = [];
+        let was_affected = false;
+
+        for (const effect_obj of effects) {
+            if (is_revive_ability && !Effect.revives(effect_obj)) {
+                //nothing else works on a target that couldn't be revived
+                if (target_instance.is_downed()) continue;
+                //the HP is only for who was revived
+                if (!was_downed && effect_obj.type === effect_types.CURRENT_HP) continue;
+            }
+
+            const effect_messages = this.apply_effect_to_target(action, ability, effect_obj, target_info);
+            if (effect_messages) {
+                was_affected = true;
+                messages.push(...effect_messages);
+            }
+
+            //nothing else works on who runs out of HP
+            if (!ability.affects_downed && target_instance.current_hp === 0) {
+                return messages;
+            }
+        }
+
+        const buffs_to_remove = effects.filter(effect => effect.remove_buff);
+        if (buffs_to_remove.length && !target_instance.is_downed()) {
+            was_affected = true;
+            messages.push(this.remove_buffs(target_instance, buffs_to_remove));
+        }
+        return was_affected ? messages : null;
     }
 
     /**
@@ -1382,6 +1448,9 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         target_info: Target
     ): StageMessage[] {
         const target_instance = target_info.target.instance;
+        if (Effect.downs(effect_obj)) {
+            return this.down_at_once(action, ability, effect_obj, target_info);
+        }
 
         switch (effect_obj.type) {
             case effect_types.PERMANENT_STATUS:
@@ -1417,19 +1486,22 @@ So, if a character will die after 5 turns and you land another Curse on them, it
 
             case effect_types.CURRENT_HP:
             case effect_types.CURRENT_PP:
-                const is_pp = effect_obj.type === effect_types.CURRENT_PP;
-                const effect_result = target_instance.add_effect(effect_obj, ability, true);
-                if (effect_result.effect.turns_quantity !== -1) {
-                    this.on_going_effects.push(effect_result.effect);
-                } else {
-                    target_instance.remove_effect(effect_result.effect);
+                if (!Effect.takes_hold(effect_obj, action.caster, target_instance, ability, target_info.magnitude)) {
+                    return null;
                 }
-                const damage = effect_result.changes.before - effect_result.changes.after;
+                const is_pp = effect_obj.type === effect_types.CURRENT_PP;
+                const {effect, changes} = target_instance.add_effect(Effect.roll_dice(effect_obj), ability, true);
+                if (effect.turns_quantity !== -1) {
+                    this.on_going_effects.push(effect);
+                } else {
+                    target_instance.remove_effect(effect);
+                }
+                const change_msg = changes.is_loss
+                    ? this.battle_log.get_damage_message(changes.before - changes.after, target_instance, is_pp)
+                    : this.battle_log.get_recovery_message(changes.after - changes.before, target_instance, is_pp);
                 return [
                     {
-                        msg: effect_result.effect.show_msg
-                            ? this.battle_log.get_damage_message(damage, target_instance, is_pp)
-                            : "",
+                        msg: effect.show_msg ? change_msg : "",
                         defeated: target_instance.current_hp === 0 ? target_instance : undefined,
                         update_chars_info: true,
                     },
@@ -1443,6 +1515,8 @@ So, if a character will die after 5 turns and you land another Curse on them, it
             case effect_types.LUCK:
             case effect_types.POWER:
             case effect_types.RESIST:
+            case effect_types.HP_RECOVERY:
+            case effect_types.PP_RECOVERY:
                 if (effect_obj.remove_buff) return null; //see remove_buffs()
                 if (!Effect.takes_hold(effect_obj, action.caster, target_instance, ability, target_info.magnitude)) {
                     return null;
@@ -1490,6 +1564,32 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         }
     }
 
+    /**
+     * Rolls whether an effect downs a target, no matter how much HP it has.
+     * @returns what has to be shown, or null if it had no effect.
+     */
+    down_at_once(action: PlayerAbility, ability: Ability, effect_obj: EffectData, target_info: Target): StageMessage[] {
+        const target = target_info.target.instance;
+        if (
+            target.current_hp === 0 ||
+            !Effect.catches_status(effect_obj, action.caster, target, ability, target_info.magnitude)
+        ) {
+            return null;
+        }
+        target.current_hp = 0;
+        const msg =
+            target.fighter_type === fighter_types.ALLY
+                ? `${target.name} was downed!`
+                : `${target.name}'s spirit has been drained!`;
+        return [
+            {
+                defeated: target,
+                defeat_msg: effect_obj.show_msg === false ? "" : msg,
+                update_chars_info: true,
+            },
+        ];
+    }
+
     /** Takes the boosts of some stats away from a target. */
     remove_buffs(target: Enemy | MainChar, effects: EffectData[]): StageMessage {
         effects.forEach(effect_obj => {
@@ -1511,34 +1611,30 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         _.uniq(effects.map(effect => effect.char)).forEach(char => char.update_all());
     }
 
-    /** Takes a turn from the effects of each fighter, and tells which ones ended. */
-    async count_down_effects() {
-        for (const {instance: fighter} of [...this.allies_info, ...this.enemies_info]) {
-            if (fighter.is_downed() || (fighter as Enemy).fled) continue;
+    /** Takes a turn from the effects of a fighter, and tells which ones ended. */
+    async count_down_effects(fighter: Enemy | MainChar) {
+        const fighter_effects = this.on_going_effects.filter(effect => {
+            return effect.char === fighter && effect.turns_quantity !== -1;
+        });
+        //the effects with the same key end together
+        const effect_groups = _.groupBy(fighter_effects, effect => {
+            return fighter.get_effect_turns_key(effect) ?? fighter_effects.indexOf(effect);
+        });
+        for (const effects of Object.values(effect_groups)) {
+            if (!this.count_down(fighter, effects)) continue;
 
-            const fighter_effects = this.on_going_effects.filter(effect => {
-                return effect.char === fighter && effect.turns_quantity !== -1;
-            });
-            //the effects with the same key end together
-            const effect_groups = _.groupBy(fighter_effects, effect => {
-                return fighter.get_effect_turns_key(effect) ?? fighter_effects.indexOf(effect);
-            });
-            for (const effects of Object.values(effect_groups)) {
-                if (!this.count_down(fighter, effects)) continue;
-
-                if (effects[0].status_key_name === temporary_status.DEATH_CURSE) {
-                    await this.fulfill_death_curse(fighter);
-                    break;
-                }
-                this.stop_effects(effects);
-                if (effects[0].status_key_name === temporary_status.STUN) {
-                    this.update_pose(fighter);
-                }
-                const msg = this.battle_log.get_recover_message(effects[0]);
-                if (msg) {
-                    await this.battle_log.add(msg);
-                    await this.wait_for_key();
-                }
+            if (effects[0].status_key_name === temporary_status.DEATH_CURSE) {
+                await this.fulfill_death_curse(fighter);
+                break;
+            }
+            this.stop_effects(effects);
+            if (effects[0].status_key_name === temporary_status.STUN) {
+                this.update_pose(fighter);
+            }
+            const msg = this.battle_log.get_recover_message(effects[0]);
+            if (msg) {
+                await this.battle_log.add(msg);
+                await this.wait_for_key();
             }
         }
     }
@@ -1567,8 +1663,6 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         }
         this.round_end_effects = [];
 
-        await this.count_down_effects();
-
         for (let i = 0; i < Battle.MAX_CHARS_IN_BATTLE; ++i) {
             //deal with djinn that are with recovery status
             const player = this.data.info.party_data.members[i];
@@ -1591,36 +1685,33 @@ So, if a character will die after 5 turns and you land another Curse on them, it
             }
         }
 
-        //Check if allies can recover HP or PP at the turn's end and show it in the log
-        await this.apply_battle_recovery(this.allies_info, true);
-        await this.apply_battle_recovery(this.allies_info, false);
-        //Check if enemies can recover HP or PP at the turn's end and show it in the log
-        await this.apply_battle_recovery(this.enemies_info, true);
-        await this.apply_battle_recovery(this.enemies_info, false);
+        for (const {instance: fighter} of [...this.allies_info, ...this.enemies_info]) {
+            if (fighter.is_downed() || (fighter as Enemy).fled) continue;
+            await this.apply_battle_recovery(fighter);
+            await this.count_down_effects(fighter);
+        }
 
         this.battle_log.clear();
         this.battle_phase = battle_phases.MENU;
         this.check_phases();
     }
 
-    async apply_battle_recovery(party: PlayerInfo[], is_hp_recovery: boolean) {
-        let recovery = "";
-        for (let i = 0; i < party.length; i++) {
-            const player = party[i];
-            const recovery_stat = is_hp_recovery ? player.instance.hp_recovery : player.instance.pp_recovery;
-            let current_stat = is_hp_recovery ? player.instance.current_hp : player.instance.current_pp;
-            const max_stat = is_hp_recovery ? player.instance.max_hp : player.instance.max_pp;
-            const print_stat = is_hp_recovery ? "HP" : "PP";
-            if (recovery_stat !== 0) {
-                current_stat = _.clamp(current_stat + recovery_stat, 0, max_stat);
-                if (recovery_stat > 0) {
-                    recovery = "recovers";
-                } else {
-                    recovery = "loses";
-                }
-                this.battle_log.add(`${player.instance.name} ${recovery} ${Math.abs(recovery_stat)} ${print_stat}!`);
-                await this.wait_for_key();
-            }
+    /** Gives a fighter the HP and the PP that it recovers in each round. */
+    async apply_battle_recovery(fighter: Enemy | MainChar) {
+        const show_recovery = async (msg: string) => {
+            this.battle_menu.chars_status_window.update_chars_info();
+            await this.battle_log.add(msg);
+            await this.wait_for_key();
+        };
+        const recovered_hp = Math.min(fighter.hp_recovery, fighter.max_hp - fighter.current_hp);
+        if (recovered_hp > 0) {
+            fighter.current_hp += recovered_hp;
+            await show_recovery(this.battle_log.get_recovery_message(recovered_hp, fighter));
+        }
+        const recovered_pp = Math.min(fighter.pp_recovery, fighter.max_pp - fighter.current_pp);
+        if (recovered_pp > 0) {
+            fighter.current_pp += recovered_pp;
+            await show_recovery(this.battle_log.get_recovery_message(recovered_pp, fighter, true));
         }
     }
 

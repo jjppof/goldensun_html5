@@ -2,7 +2,7 @@ import * as numbers from "../magic_numbers";
 import {Ability, ability_msg_types} from "../Ability";
 import {Effect, effect_names, effect_types} from "../Effect";
 import {element_names, elements, FONT_NAME} from "../utils";
-import {effect_type_elemental_stat, effect_type_stat, main_stats, on_remove_status_msg, Player} from "../Player";
+import {effect_type_elemental_stat, effect_type_stat, on_remove_status_msg, Player} from "../Player";
 import * as _ from "lodash";
 import {BG_Y, BG_HEIGHT} from "./BattleStage";
 
@@ -134,6 +134,8 @@ export class BattleLog {
             case effect_types.DEFENSE:
             case effect_types.AGILITY:
             case effect_types.LUCK:
+            case effect_types.HP_RECOVERY:
+            case effect_types.PP_RECOVERY:
                 return `${player.name}'s ${effect_names[effect.type]} returns to normal!`;
             case effect_types.POWER:
             case effect_types.RESIST:
@@ -168,29 +170,26 @@ export class BattleLog {
         //at the limit of the stat nothing changes, but it's still a boost or a drop
         const total = is_elemental
             ? _.sum(Object.values(player.elemental_buff[effect_type_elemental_stat[effect.type]]))
-            : player.buff_stats[effect_type_stat[effect.type]];
+            : player.buff_stats[effect_type_stat[effect.type]] ?? 0;
         const verb = (difference || total) >= 0 ? "rises" : "drops";
         return `${player.name}'s ${stat_name} ${verb} by ${Math.abs(difference)}!`;
     }
 
-    /** Gets what the log says when a player loses or recovers HP or PP. */
+    /** Gets what the log says when a player loses HP or PP, or recovers them if the damage is negative. */
     get_damage_message(damage: number, target: Player, pp_damage = false) {
-        let msg: string = "";
-        const stat_str = pp_damage ? "PP" : "HP";
-        const current_property = pp_damage ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
-        const max_property = pp_damage ? main_stats.MAX_PP : main_stats.MAX_HP;
-        if (damage > 0) {
-            msg = `${target.name} takes ${damage.toString()} damage!`;
-        } else if (damage === 0) {
-            msg = `${target.name} takes no damage!`;
-        } else {
-            if (target[current_property] >= target[max_property]) {
-                msg = `${target.name}'s ${stat_str} is fully restored!`;
-            } else {
-                msg = `${target.name} recovers ${Math.abs(damage).toString()} ${stat_str}!`;
-            }
+        if (damage < 0) {
+            return this.get_recovery_message(-damage, target, pp_damage);
         }
-        return msg;
+        return damage === 0 ? `${target.name} takes no damage!` : `${target.name} takes ${damage} damage!`;
+    }
+
+    /** Gets what the log says when a player recovers HP or PP, even if nothing was missing. */
+    get_recovery_message(amount: number, target: Player, is_pp = false) {
+        const stat_name = is_pp ? "PP" : "HP";
+        const is_full = is_pp ? target.current_pp >= target.max_pp : target.current_hp >= target.max_hp;
+        return is_full
+            ? `${target.name}'s ${stat_name} is fully restored!`
+            : `${target.name} recovers ${amount} ${stat_name}!`;
     }
 
     clear() {

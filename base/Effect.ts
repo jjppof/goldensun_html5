@@ -45,7 +45,6 @@ export enum effect_types {
     LUCK = "luck",
     POWER = "power",
     RESIST = "resist",
-    ELEMENTAL_LEVEL = "elemental_level",
     CURRENT_HP = "current_hp",
     CURRENT_PP = "current_pp",
     HP_RECOVERY = "hp_recovery",
@@ -72,8 +71,8 @@ export enum effect_types {
 }
 
 export const effect_names: {[effect_type in effect_types]?: string} = {
-    [effect_types.MAX_HP]: "HP",
-    [effect_types.MAX_PP]: "PP",
+    [effect_types.MAX_HP]: "max HP",
+    [effect_types.MAX_PP]: "max PP",
     [effect_types.ATTACK]: "Attack",
     [effect_types.DEFENSE]: "Defense",
     [effect_types.AGILITY]: "Agility",
@@ -209,6 +208,7 @@ export class Effect {
     public show_msg: boolean;
     public char: Player;
     public sub_effect: SubEffectData;
+    /** What it did to the stat that it boosts or drops. */
     public change: {
         before: number;
         after: number;
@@ -481,10 +481,24 @@ export class Effect {
         }
     }
 
+    /**
+     * Changes the current HP or PP. If the effect is relative to another property, its result is added to the current value.
+     */
+    private current_stat_effect(current_stat: main_stats, max_stat: main_stats) {
+        const is_added = this.relative_to_property !== undefined && !this.quantity_is_absolute;
+        const result = this.apply_general_value(current_stat, undefined, undefined, undefined, false, is_added);
+        result.after = this.char[current_stat];
+        const is_loss = result.after < result.before;
+        this.check_caps(current_stat, max_stat, 0, result);
+        return {...result, is_loss: is_loss};
+    }
+
     apply_effect(direct_value?: number): {
         before?: number;
         after?: number;
         all_elements?: boolean;
+        /** Whether it takes HP or PP away, even if there was nothing left to take. */
+        is_loss?: boolean;
     } {
         switch (this.type) {
             case effect_types.ATTACK:
@@ -496,19 +510,16 @@ export class Effect {
                 return this.main_stat_effect();
 
             case effect_types.HP_RECOVERY:
-                return this.apply_general_value(recovery_stats.HP_RECOVERY);
+                this.change = this.apply_general_value(recovery_stats.HP_RECOVERY);
+                return this.change;
             case effect_types.PP_RECOVERY:
-                return this.apply_general_value(recovery_stats.PP_RECOVERY);
+                this.change = this.apply_general_value(recovery_stats.PP_RECOVERY);
+                return this.change;
 
             case effect_types.CURRENT_HP:
-                const result_current_hp = this.apply_general_value(main_stats.CURRENT_HP);
-                this.check_caps(main_stats.CURRENT_HP, main_stats.MAX_HP, 0, result_current_hp);
-                return result_current_hp;
-
+                return this.current_stat_effect(main_stats.CURRENT_HP, main_stats.MAX_HP);
             case effect_types.CURRENT_PP:
-                const result_current_pp = this.apply_general_value(main_stats.CURRENT_PP);
-                this.check_caps(main_stats.CURRENT_PP, main_stats.MAX_PP, 0, result_current_pp);
-                return result_current_pp;
+                return this.current_stat_effect(main_stats.CURRENT_PP, main_stats.MAX_PP);
 
             case effect_types.POWER:
             case effect_types.RESIST:
@@ -621,6 +632,44 @@ export class Effect {
         };
     }
 
+    /** Whether an effect downs its targets at once, no matter how much HP they have. */
+    static downs(effect_obj: EffectData) {
+        return (
+            effect_obj.type === effect_types.PERMANENT_STATUS &&
+            effect_obj.status_key_name === permanent_status.DOWNED &&
+            Boolean(effect_obj.add_status)
+        );
+    }
+
+    /** Whether an effect revives its targets. */
+    static revives(effect_obj: EffectData) {
+        return (
+            effect_obj.type === effect_types.PERMANENT_STATUS &&
+            effect_obj.status_key_name === permanent_status.DOWNED &&
+            !effect_obj.add_status
+        );
+    }
+
+    /** Rolls whether a target catches a status. With enough luck, it's immune to the most serious ones. */
+    static catches_status(
+        effect_obj: EffectData,
+        caster: MainChar | Enemy,
+        target: MainChar | Enemy,
+        ability: Ability,
+        magnitude: number
+    ) {
+        const is_immune =
+            target.luk >= LUCK_IMMUNITY &&
+            [
+                permanent_status.POISON,
+                permanent_status.VENOM,
+                permanent_status.HAUNT,
+                permanent_status.DOWNED,
+                temporary_status.DEATH_CURSE,
+            ].includes(effect_obj.status_key_name);
+        return !is_immune && Effect.takes_hold(effect_obj, caster, target, ability, magnitude);
+    }
+
     /**
      * Tries to give a status to a target. If the target already has an ailment, its turns are renewed.
      * @returns the effect that keeps the status, or null if it had no effect.
@@ -633,15 +682,7 @@ export class Effect {
         magnitude: number
     ): Effect {
         const status = effect_obj.status_key_name;
-        const is_immune =
-            target.luk >= LUCK_IMMUNITY &&
-            [
-                permanent_status.POISON,
-                permanent_status.VENOM,
-                permanent_status.HAUNT,
-                temporary_status.DEATH_CURSE,
-            ].includes(status);
-        if (is_immune || !Effect.takes_hold(effect_obj, caster, target, ability, magnitude)) {
+        if (!Effect.catches_status(effect_obj, caster, target, ability, magnitude)) {
             return null;
         }
 
