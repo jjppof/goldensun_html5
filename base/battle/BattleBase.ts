@@ -10,7 +10,7 @@ import {Ability} from "../Ability";
 import {PlayerAbility} from "../main_menus/MainBattleMenu";
 import {BattleAnimationManager, animation_availability} from "./BattleAnimationManager";
 import {fighter_types} from "../Player";
-import {BattleStage} from "./BattleStage";
+import {BattleStage, Target} from "./BattleStage";
 import {BattleLog} from "./BattleLog";
 import {Map} from "../Map";
 
@@ -215,17 +215,13 @@ export abstract class BattleBase {
                         : this.enemies_map_sprite,
             };
             const caster_sprite = caster_targets_sprites.caster[action.caster_battle_key];
-            const target_sprites = action.targets.flatMap(info => {
-                if (!info.magnitude) {
-                    return [];
-                } else if (info.target.sprite) {
-                    return [info.target.sprite];
-                } else if (info.target.battle_key in this.allies_map_sprite) {
-                    return [this.allies_map_sprite[info.target.battle_key]];
-                } else {
-                    return [this.enemies_map_sprite[info.target.battle_key]];
-                }
-            });
+            const get_target_sprite = (info: Target) =>
+                info.target.sprite ??
+                this.allies_map_sprite[info.target.battle_key] ??
+                this.enemies_map_sprite[info.target.battle_key];
+            const reached_targets = action.targets.filter(info => info.magnitude);
+            const target_sprites = reached_targets.map(get_target_sprite);
+            const dodged_sprites = reached_targets.filter(info => info.dodged).map(get_target_sprite);
             const allies_sprites = Object.values(caster_targets_sprites.allies).filter(
                 ally => ally.battle_key !== action.caster_battle_key
             );
@@ -269,7 +265,6 @@ export abstract class BattleBase {
                     await cast_promise;
                 }
             }
-            const target_dodged = action.targets.some(target_info => target_info.dodged);
             await this.animation_manager.play(
                 action.battle_animation_key,
                 action.caster_battle_key,
@@ -280,7 +275,7 @@ export abstract class BattleBase {
                 group_caster,
                 group_taker,
                 this.battle_stage,
-                target_dodged,
+                dodged_sprites,
                 ability_had_no_effect
             );
             this.battle_stage.prevent_camera_angle_overflow();

@@ -192,8 +192,8 @@ export class Enemy extends Player {
                 numbers.ELEM_ATTR_MIN,
                 numbers.ELEM_ATTR_MAX
             );
-            this.elemental_base[elemental_stats.RESIST][element] = _.clamp(
-                this.elemental_base[elemental_stats.RESIST][element],
+            this.elemental_current[elemental_stats.RESIST][element] = _.clamp(
+                this.elemental_current[elemental_stats.RESIST][element],
                 numbers.ELEM_ATTR_MIN,
                 numbers.ELEM_ATTR_MAX
             );

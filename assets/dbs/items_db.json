@@ -655,7 +655,7 @@
         }],
         "element": "mars",
         "unleash_ability": "flare_burst",
-        "unleash_rate": 35,
+        "unleash_rate": 0.35,
         "use_ability": "",
         "equipable_chars": ["isaac", "garet", "piers"],
         "price": 15200,

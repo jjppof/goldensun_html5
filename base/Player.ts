@@ -102,9 +102,10 @@ export const on_remove_status_msg: StatusMessages = {
     [temporary_status.SLEEP]: target => `${target.name} wakes from slumber!`,
     [temporary_status.SEAL]: target => `${target.name}'s Psynergy seal is gone!`,
     [temporary_status.DEATH_CURSE]: target => `${target.name} shakes off the Grim Reaper!`,
-    [permanent_status.DOWNED]: target => `${target.name}'s has been revived!`,
+    [permanent_status.DOWNED]: target => `${target.name} has been revived!`,
     [permanent_status.POISON]: target => `The poison is purged from ${target.name}!`,
-    [permanent_status.VENOM]: target => `The venom is purged from ${target.name}!`,
+    [permanent_status.VENOM]: target => `The poison is purged from ${target.name}!`,
+    [permanent_status.HAUNT]: target => `The Spirit of Death leaves ${target.name}!`,
 };
 
 export const ordered_status_battle = [
@@ -139,7 +140,7 @@ export const ordered_main_stats = [
 
 export const ailment_recovery_base_chances = {
     [temporary_status.DELUSION]: 0.3,
-    [temporary_status.STUN]: 0.2,
+    [temporary_status.STUN]: 0.4,
     [temporary_status.SLEEP]: 0.5,
     [temporary_status.SEAL]: 0.3,
 };
@@ -334,7 +335,11 @@ export abstract class Player {
         this.turns = this.base_turns + this.extra_turns;
     }
 
-    get_effect_turns_key(effect: Effect) {
+    /**
+     * Effects of this player with the same key share their turns: two boosts of attack, for example.
+     * @returns the key, or null if the effect has its own turns.
+     */
+    get_effect_turns_key(effect: Effect): string {
         switch (effect.type) {
             case effect_types.TEMPORARY_STATUS:
                 return effect.status_key_name;
@@ -344,6 +349,7 @@ export abstract class Player {
             case effect_types.DEFENSE:
             case effect_types.AGILITY:
             case effect_types.LUCK:
+            case effect_types.TURNS:
                 return effect.type;
             case effect_types.POWER:
             case effect_types.RESIST:
@@ -395,14 +401,6 @@ export abstract class Player {
         }
     }
 
-    update_all_buff_turn_count(effect_type: effect_types, value: number) {
-        this.effects.forEach(effect => {
-            if (effect.type === effect_type && !effect.remove_buff) {
-                effect.turn_count = value;
-            }
-        });
-    }
-
     add_effect(
         effect_obj: EffectData,
         effect_owner_instance: Effect["effect_owner_instance"],
@@ -422,7 +420,6 @@ export abstract class Player {
             effect_obj.chance,
             effect_obj.element,
             effect_obj.add_status,
-            effect_obj.remove_buff,
             effect_obj.status_key_name,
             effect_obj.turns_quantity,
             effect_obj.variation_on_final_result,
@@ -445,7 +442,7 @@ export abstract class Player {
         };
     }
 
-    remove_effect(effect_to_remove: Effect, apply: boolean = false) {
+    remove_effect(effect_to_remove: Effect) {
         this.effects = this.effects.filter(effect => {
             return effect !== effect_to_remove;
         });
@@ -455,9 +452,6 @@ export abstract class Player {
             } else if (effect_to_remove.type === effect_types.PERMANENT_STATUS) {
                 this.remove_permanent_status(effect_to_remove.status_key_name as permanent_status);
             }
-        }
-        if (apply) {
-            effect_to_remove.apply_effect();
         }
     }
 

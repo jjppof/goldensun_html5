@@ -160,7 +160,7 @@ export class BattleAnimationManager {
         group_caster: Phaser.Group,
         group_taker: Phaser.Group,
         battle_stage: BattleStage,
-        target_dodged: boolean,
+        dodged_sprites: PlayerSprite[],
         ability_had_no_effect: boolean
     ) {
         const key = `${battle_anim_key}/${caster_battle_key}`;
@@ -178,7 +178,7 @@ export class BattleAnimationManager {
             group_taker,
             battle_stage,
             sprite_key,
-            target_dodged,
+            dodged_sprites,
             ability_had_no_effect
         );
     }
@@ -193,7 +193,7 @@ export class BattleAnimationManager {
         group_taker: Phaser.Group,
         battle_stage: BattleStage,
         sprite_key?: string,
-        target_dodged?: boolean,
+        dodged_sprites?: PlayerSprite[],
         ability_had_no_effect?: boolean
     ) {
         animation.initialize(
@@ -207,7 +207,7 @@ export class BattleAnimationManager {
             battle_stage,
             [battle_stage.battle_bg, battle_stage.battle_bg2],
             sprite_key,
-            target_dodged,
+            dodged_sprites,
             ability_had_no_effect
         );
         let play_promise_resolve;

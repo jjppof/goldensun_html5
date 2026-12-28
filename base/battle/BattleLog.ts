@@ -1,8 +1,9 @@
 import * as numbers from "../magic_numbers";
 import {Ability, ability_msg_types} from "../Ability";
-import {Effect, EffectData, effect_names, effect_types} from "../Effect";
-import {element_names, FONT_NAME} from "../utils";
-import {main_stats, on_remove_status_msg, Player} from "../Player";
+import {Effect, effect_names, effect_types} from "../Effect";
+import {element_names, elements, FONT_NAME} from "../utils";
+import {effect_type_elemental_stat, effect_type_stat, main_stats, on_remove_status_msg, Player} from "../Player";
+import * as _ from "lodash";
 import {BG_Y, BG_HEIGHT} from "./BattleStage";
 
 const LOG_X = 3;
@@ -44,6 +45,7 @@ export class BattleLog {
         return log_text;
     }
 
+    /** Shows a text. The other functions only get what the log would say. */
     add(text: string) {
         let resolve_anim: () => void;
         const promise = new Promise<void>(resolve => {
@@ -85,41 +87,46 @@ export class BattleLog {
         return promise;
     }
 
-    add_ability(caster: Player, ability: Ability, item_name: string, djinn_name: string, force_use = false) {
-        let msg: string = "";
-        const msg_type = force_use ? ability_msg_types.USE : ability.msg_type;
+    /**
+     * Gets what the log says when an ability is used.
+     * @param msg_type the kind of message. By default, the one that the ability sets.
+     * @returns the lines of the message.
+     */
+    get_ability_lines(
+        caster: Player,
+        ability: Ability,
+        item_name: string,
+        djinn_name: string,
+        msg_type: ability_msg_types = ability.msg_type
+    ): string[] {
         switch (msg_type) {
             case ability_msg_types.ATTACK:
-                msg = `${caster.name} attacks!`;
-                break;
+                return [`${caster.name} attacks!`];
             case ability_msg_types.CAST:
-                msg = `${caster.name} casts ${ability.name}!`;
-                break;
+                return [`${caster.name} casts ${ability.name}!`];
             case ability_msg_types.UNLEASH:
-                msg = `${caster.name} unleashes ${ability.name}!`;
-                break;
+                return [`${caster.name} unleashes ${ability.name}!`];
             case ability_msg_types.SUMMON:
-                msg = `${caster.name} summons ${ability.name}!`;
-                break;
+                return [`${caster.name} summons ${ability.name}!`];
             case ability_msg_types.USE:
-                msg = `${caster.name} uses ${item_name ? item_name : ability.name}!`;
-                break;
+                return [`${caster.name} uses ${item_name ? item_name : ability.name}!`];
             case ability_msg_types.DEFEND:
-                msg = `${caster.name} is defending!`;
-                break;
+                return [`${caster.name} is defending!`];
             case ability_msg_types.ITEM_UNLEASH:
-                msg = `${caster.name}'s ${item_name ? item_name : "item"}`;
-                msg = `lets out a howl! ${ability.name}!`;
-                break;
+                return [`${caster.name}'s ${item_name ? item_name : "item"}`, `lets out a howl! ${ability.name}!`];
             case ability_msg_types.SET_DJINN:
-                msg = `${djinn_name} is set to ${caster.name}!`;
+                return [`${djinn_name} is set to ${caster.name}!`];
+            default:
+                return [];
         }
-        return msg;
     }
 
-    add_recover_effect(effect: Effect | EffectData, char?: Player) {
-        let msg: string = "";
-        const player = char ?? (effect as Effect).char;
+    /**
+     * Gets what the log says when an effect ends.
+     * @returns the message. It's empty for the effects that end silently.
+     */
+    get_recover_message(effect: Effect) {
+        const player = effect.char;
         switch (effect.type) {
             case effect_types.MAX_HP:
             case effect_types.MAX_PP:
@@ -127,23 +134,47 @@ export class BattleLog {
             case effect_types.DEFENSE:
             case effect_types.AGILITY:
             case effect_types.LUCK:
-                msg = `${player.name}'s ${effect_names[effect.type]} returns to normal!`;
-                break;
+                return `${player.name}'s ${effect_names[effect.type]} returns to normal!`;
             case effect_types.POWER:
             case effect_types.RESIST:
-                msg = `${player.name}'s ${element_names[effect.element]} ${
+                if (effect.element === elements.ALL_ELEMENTS) {
+                    const stat = effect.type === effect_types.POWER ? "Powers" : "Resistances";
+                    return `${player.name}'s ${stat} return to normal!`;
+                }
+                return `${player.name}'s ${element_names[effect.element]} ${
                     effect_names[effect.type]
                 } returns to normal!`;
-                break;
             case effect_types.TEMPORARY_STATUS:
             case effect_types.PERMANENT_STATUS:
-                msg = on_remove_status_msg[effect.status_key_name](player);
-                break;
+                return on_remove_status_msg[effect.status_key_name]?.(player) ?? "";
+            default:
+                return "";
         }
-        return msg;
     }
 
-    add_damage(damage: number, target: Player, pp_damage = false) {
+    /** Gets what the log says when an effect boosts or drops a stat. */
+    get_stat_change_message(effect: Effect) {
+        const player = effect.char;
+        const is_elemental = [effect_types.POWER, effect_types.RESIST].includes(effect.type);
+        let stat_name = effect_names[effect.type];
+        if (is_elemental) {
+            if (effect.element !== elements.ALL_ELEMENTS) {
+                stat_name = `${element_names[effect.element]} ${stat_name}`;
+            } else if (effect.type === effect_types.RESIST) {
+                stat_name = "Resistance";
+            }
+        }
+        const difference = effect.change.after - effect.change.before;
+        //at the limit of the stat nothing changes, but it's still a boost or a drop
+        const total = is_elemental
+            ? _.sum(Object.values(player.elemental_buff[effect_type_elemental_stat[effect.type]]))
+            : player.buff_stats[effect_type_stat[effect.type]];
+        const verb = (difference || total) >= 0 ? "rises" : "drops";
+        return `${player.name}'s ${stat_name} ${verb} by ${Math.abs(difference)}!`;
+    }
+
+    /** Gets what the log says when a player loses or recovers HP or PP. */
+    get_damage_message(damage: number, target: Player, pp_damage = false) {
         let msg: string = "";
         const stat_str = pp_damage ? "PP" : "HP";
         const current_property = pp_damage ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
@@ -154,7 +185,7 @@ export class BattleLog {
             msg = `${target.name} takes no damage!`;
         } else {
             if (target[current_property] >= target[max_property]) {
-                msg = `${target.name}'s ${stat_str} is fully restored`;
+                msg = `${target.name}'s ${stat_str} is fully restored!`;
             } else {
                 msg = `${target.name} recovers ${Math.abs(damage).toString()} ${stat_str}!`;
             }

@@ -16,7 +16,7 @@ Since Impact is a x2 buff and High Impact is a x1 buff (and 2+1+1 = 4).
 By Sala
 */
 
-import {Ability, diminishing_ratios} from "./Ability";
+import {Ability, ability_ranges, diminishing_ratios} from "./Ability";
 import {Item} from "./Item";
 import {
     effect_type_elemental_stat,
@@ -31,7 +31,7 @@ import {
 } from "./Player";
 import {variation, elements, ordered_elements} from "./utils";
 import * as _ from "lodash";
-import {BattleFormulas, DEATH_CURSE_TURNS_COUNT} from "./battle/BattleFormulas";
+import {BattleFormulas, DEATH_CURSE_TURNS_COUNT, LUCK_IMMUNITY} from "./battle/BattleFormulas";
 import {MainChar} from "./MainChar";
 import {Enemy} from "./Enemy";
 import * as mathjs from "mathjs";
@@ -104,7 +104,7 @@ const elemental_buffer_limits: {
         max: number;
     };
 } = {
-    [effect_types.POWER]: {min: -80, max: 80},
+    [effect_types.POWER]: {min: -100, max: 100}, //100 is what the biggest summons give
     [effect_types.RESIST]: {min: -80, max: 80},
 };
 
@@ -136,17 +136,23 @@ export enum effect_owner_types {
 /** An effect of an ability or of an item, as set in abilities_db.json and items_db.json. */
 export type EffectData = {
     type: effect_types;
-    /** If it's a list, a random number between its two values is picked each time the effect is applied. */
+    /** If it's a list, a random number between its two values is picked when the ability is used. */
     quantity?: number | [number, number];
     operator?: effect_operators;
     expression?: string;
     quantity_is_absolute?: boolean;
     rate?: number;
+    /**
+     * From 0 to 1. In battle, if the target is an opponent, the elemental levels, its luck, its vulnerabilities and its
+     * distance to the center of the range change it. Without a chance, the effect always takes hold.
+     */
     chance?: number;
     element?: elements;
     add_status?: boolean;
+    /** Takes away the boosts of the stat, but not the drops. */
     remove_buff?: boolean;
     status_key_name?: permanent_status | temporary_status;
+    /** The rounds that it lasts, counting the current one. Without it, it lasts until the end of the battle. */
     turns_quantity?: number;
     variation_on_final_result?: boolean;
     usage?: effect_usages;
@@ -160,7 +166,10 @@ export type EffectData = {
 /** An effect of an item. It's reapplied on every stats update and previewed in menus, so its quantity can't be random. */
 export type ItemEffectData = Omit<EffectData, "quantity"> & {quantity?: number};
 
-/** Tells what an effect of "damage_input" type does with the damage. */
+/**
+ * Tells what an effect of "damage_input" type does with the damage. In its expression, x is the current value of the stat,
+ * r is a random number between 0 and 1, and amount is the value that the main effect got from the damage.
+ */
 export type SubEffectData = Pick<
     EffectData,
     | "type"
@@ -187,9 +196,8 @@ export class Effect {
     public chance: number;
     public element: elements;
     public add_status: boolean;
-    public remove_buff: boolean;
     public status_key_name: permanent_status | temporary_status;
-    /** The total number of turns this effect last. */
+    /** The total number of turns this effect lasts. If it's -1, it doesn't end by itself. */
     public turns_quantity: number;
     /** The current turn number of this effect. */
     public turn_count: number;
@@ -217,7 +225,6 @@ export class Effect {
         chance: number, //default: 1.0
         element: elements, //default: no_element
         add_status: boolean, //If false, remove status
-        remove_buff: boolean, //If true, remove buffs
         status_key_name: Effect["status_key_name"],
         turns_quantity: number,
         variation_on_final_result: boolean,
@@ -244,10 +251,9 @@ export class Effect {
         this.chance = chance ?? 1.0;
         this.element = element ?? elements.NO_ELEMENT;
         this.add_status = add_status ?? false;
-        this.remove_buff = remove_buff ?? false;
         this.status_key_name = status_key_name;
         this.turns_quantity = turns_quantity ?? -1;
-        this.turn_count = turns_quantity;
+        this.turn_count = this.turns_quantity;
         this.variation_on_final_result = variation_on_final_result ?? false;
         this.usage = usage ?? effect_usages.NOT_APPLY;
         this.on_caster = on_caster ?? false;
@@ -368,8 +374,9 @@ export class Effect {
                     const scope = {
                         x: this.char[property],
                         r: Math.random(),
+                        amount: value,
                     };
-                    this.char[property] = mathjs.evaluate(this.expression, scope) | 0;
+                    this.char[property] = mathjs.evaluate(this.sub_effect.expression, scope) | 0;
                 } else {
                     this.char[property] =
                         Effect.apply_operator(this.char[property], value, this.sub_effect.operator) | 0;
@@ -420,23 +427,7 @@ export class Effect {
         }
     }
 
-    private remove_char_buffs(type: effect_types, element?: elements) {
-        const removed_effects: Effect[] = [];
-        this.char.effects.forEach(effect => {
-            if (effect.type !== type || !effect.remove_buff) return;
-            if (element !== undefined && effect.element === element) return;
-            if (Math.random() > this.chance) return;
-            effect.char.remove_effect(effect);
-            removed_effects.push(effect);
-        });
-        this.char.update_all();
-        return {removed_effects: removed_effects};
-    }
-
     private main_stat_effect() {
-        if (this.remove_buff) {
-            return this.remove_char_buffs(this.type);
-        }
         const main_stat = effect_type_stat[this.type];
         if (this.effect_owner_instance instanceof Item) {
             return this.apply_general_value(main_stat);
@@ -493,7 +484,6 @@ export class Effect {
     apply_effect(direct_value?: number): {
         before?: number;
         after?: number;
-        removed_effects?: Effect[];
         all_elements?: boolean;
     } {
         switch (this.type) {
@@ -523,32 +513,15 @@ export class Effect {
             case effect_types.POWER:
             case effect_types.RESIST:
                 const property = effect_type_elemental_stat[this.type];
-                if (this.remove_buff) {
-                    if (this.element !== elements.ALL_ELEMENTS) {
-                        return this.remove_char_buffs(this.type, this.element);
-                    }
-                    const removed_effects = new Array(ordered_elements.length);
-                    ordered_elements.forEach((element, i) => {
-                        removed_effects[i] = this.remove_char_buffs(this.type, element).removed_effects;
-                    });
-                    return {
-                        removed_effects: removed_effects.flat(),
-                        all_elements: true,
-                    };
-                } else {
-                    if (this.element !== elements.ALL_ELEMENTS) {
-                        return this.elemental_stat_effect(property, this.element);
-                    }
-                    const results: ReturnType<Effect["apply_general_value"]>[] = new Array(ordered_elements.length);
-                    ordered_elements.forEach((element, i) => {
-                        results[i] = this.elemental_stat_effect(property, element);
-                    });
-                    return {
-                        before: _.mean(results.map(r => r.before)) | 0,
-                        after: _.mean(results.map(r => r.after)) | 0,
-                        all_elements: true,
-                    };
+                if (this.element !== elements.ALL_ELEMENTS) {
+                    return this.elemental_stat_effect(property, this.element);
                 }
+                const results = ordered_elements.map(element => this.elemental_stat_effect(property, element));
+                this.change = {
+                    before: _.mean(results.map(r => r.before)) | 0,
+                    after: _.mean(results.map(r => r.after)) | 0,
+                };
+                return {...this.change, all_elements: true};
 
             case effect_types.TURNS:
                 const turns_result = this.apply_general_value("extra_turns");
@@ -608,130 +581,160 @@ export class Effect {
         }
     }
 
-    static add_status_to_player(
+    /**
+     * Rolls whether an effect takes hold on a target. On an opponent, the elemental levels, luck, vulnerabilities and the
+     * distance to the center of the range change its chance. On the caster's own side, the chance is exact.
+     * @returns whether it takes hold. Without a chance, it always does.
+     */
+    static takes_hold(
         effect_obj: EffectData,
         caster: MainChar | Enemy,
         target: MainChar | Enemy,
         ability: Ability,
         magnitude: number
     ) {
-        const vulnerability = _.find(target.class.vulnerabilities, {
-            status_key_name: effect_obj.status_key_name,
-        });
-        const vulnerability_chance = vulnerability !== undefined ? vulnerability.chance : 0;
-        const ratio = diminishing_ratios.STATUS[magnitude];
-
-        let added_effect: Effect = null;
-        if (
-            BattleFormulas.ailment_success(
-                caster,
-                target,
-                effect_obj.chance,
-                ratio,
-                ability.element,
-                vulnerability_chance
-            )
-        ) {
-            switch (effect_obj.status_key_name) {
-                case temporary_status.DEATH_CURSE:
-                    if (target.has_temporary_status(temporary_status.DEATH_CURSE)) {
-                        const existing_effect = target.effects.find(
-                            effect => effect.add_status && effect.status_key_name === temporary_status.DEATH_CURSE
-                        );
-                        existing_effect.char.set_effect_turns_count(existing_effect);
-                        added_effect = existing_effect;
-                    } else {
-                        added_effect = target.add_effect(effect_obj, ability, true).effect;
-                        target.set_effect_turns_count(added_effect, DEATH_CURSE_TURNS_COUNT, false);
-                    }
-                    break;
-                case temporary_status.SLEEP:
-                    if (target.has_temporary_status(temporary_status.SLEEP)) {
-                        const existing_effect = target.effects.find(
-                            effect => effect.add_status && effect.status_key_name === temporary_status.SLEEP
-                        );
-                        existing_effect.char.set_effect_turns_count(existing_effect, effect_obj.turns_quantity, false);
-                        added_effect = existing_effect;
-                        break;
-                    }
-                case temporary_status.DELUSION:
-                case temporary_status.STUN:
-                case temporary_status.SEAL:
-                    if (target.has_temporary_status(effect_obj.status_key_name as temporary_status)) {
-                        break;
-                    }
-                case permanent_status.POISON:
-                    if (
-                        target.has_permanent_status(permanent_status.POISON) ||
-                        target.has_permanent_status(permanent_status.VENOM)
-                    ) {
-                        break;
-                    }
-                case permanent_status.HAUNT:
-                    if (target.has_permanent_status(effect_obj.status_key_name as permanent_status)) {
-                        break;
-                    }
-                    added_effect = target.add_effect(effect_obj, ability, true).effect;
-                    target.set_effect_turns_count(added_effect, added_effect.turns_quantity, false);
-                    break;
-                case permanent_status.VENOM:
-                    if (target.has_permanent_status(permanent_status.POISON)) {
-                        const poison_effect = _.find(target.effects, {
-                            status_key_name: permanent_status.POISON,
-                        });
-                        target.remove_effect(poison_effect, true);
-                    }
-                    added_effect = target.add_effect(effect_obj, ability, true).effect;
-                    target.set_effect_turns_count(added_effect, added_effect.turns_quantity, false);
-            }
-        }
-        return added_effect;
+        if (effect_obj.chance === undefined) return true;
+        if (caster.fighter_type === target.fighter_type) return Math.random() < effect_obj.chance;
+        const vulnerability = target.class.vulnerabilities.find(
+            vulnerability => vulnerability.status_key_name === effect_obj.status_key_name
+        );
+        return BattleFormulas.effect_success(
+            caster,
+            target,
+            effect_obj.chance,
+            ability.range === ability_ranges.ALL ? 1 : diminishing_ratios.STATUS[magnitude],
+            ability.element,
+            vulnerability?.chance
+        );
     }
 
-    static remove_status_from_player(effect_obj: EffectData, target: Player) {
-        if (![effect_types.TEMPORARY_STATUS, effect_types.PERMANENT_STATUS].includes(effect_obj.type)) {
-            return {
-                removed_effects: [],
-                status_removed: [],
-            };
-        }
-
-        const removed_effects: Effect[] = [];
-        const status_removed: (permanent_status | temporary_status)[] = [];
-        if (effect_obj.chance === undefined || Math.random() < effect_obj.chance) {
-            while (true) {
-                const this_effect = _.find(target.effects, {
-                    status_key_name: effect_obj.status_key_name,
-                });
-                if (this_effect) {
-                    target.remove_effect(this_effect, true);
-
-                    if (this_effect.status_key_name === permanent_status.DOWNED) {
-                        target.init_effect_turns_count();
-                    }
-
-                    removed_effects.push(this_effect);
-                } else {
-                    if (
-                        effect_obj.type === effect_types.TEMPORARY_STATUS &&
-                        target.has_temporary_status(effect_obj.status_key_name as temporary_status)
-                    ) {
-                        target.remove_temporary_status(effect_obj.status_key_name as temporary_status);
-                    } else if (
-                        effect_obj.type === effect_types.PERMANENT_STATUS &&
-                        target.has_permanent_status(effect_obj.status_key_name as permanent_status)
-                    ) {
-                        target.remove_permanent_status(effect_obj.status_key_name as permanent_status);
-                    }
-                    status_removed.push(effect_obj.status_key_name);
-                    break;
-                }
-            }
-        }
+    /**
+     * Effects on stats are applied again whenever the stats are updated, so their dice have to be rolled before.
+     * @returns the data of the effect with a fixed quantity, that always takes hold.
+     */
+    static roll_dice(effect_obj: EffectData): EffectData {
+        const quantity = effect_obj.quantity;
         return {
-            removed_effects: removed_effects,
-            status_removed: status_removed,
+            ...effect_obj,
+            chance: 1,
+            quantity: Array.isArray(quantity) ? _.random(quantity[0], quantity[1]) : quantity,
         };
+    }
+
+    /**
+     * Tries to give a status to a target. If the target already has an ailment, its turns are renewed.
+     * @returns the effect that keeps the status, or null if it had no effect.
+     */
+    static add_status_to_player(
+        effect_obj: EffectData,
+        caster: MainChar | Enemy,
+        target: MainChar | Enemy,
+        ability: Ability,
+        magnitude: number
+    ): Effect {
+        const status = effect_obj.status_key_name;
+        const is_immune =
+            target.luk >= LUCK_IMMUNITY &&
+            [
+                permanent_status.POISON,
+                permanent_status.VENOM,
+                permanent_status.HAUNT,
+                temporary_status.DEATH_CURSE,
+            ].includes(status);
+        if (is_immune || !Effect.takes_hold(effect_obj, caster, target, ability, magnitude)) {
+            return null;
+        }
+
+        switch (status) {
+            case temporary_status.DEATH_CURSE:
+            case temporary_status.SLEEP:
+            case temporary_status.DELUSION:
+            case temporary_status.STUN:
+            case temporary_status.SEAL:
+                const turns =
+                    status === temporary_status.DEATH_CURSE ? DEATH_CURSE_TURNS_COUNT : effect_obj.turns_quantity ?? -1;
+                const existing_effect = target.effects.find(
+                    effect => effect.add_status && effect.status_key_name === status
+                );
+                if (existing_effect && status === temporary_status.DEATH_CURSE) {
+                    //another curse brings the end one turn closer, but it can't be the last one
+                    if ((target.get_effect_turns_count(existing_effect) as number) <= 1) return null;
+                    target.set_effect_turns_count(existing_effect);
+                    return existing_effect;
+                }
+                const effect = existing_effect ?? target.add_effect(effect_obj, ability, true).effect;
+                effect.turns_quantity = turns;
+                target.set_effect_turns_count(effect, turns, false);
+                return effect;
+            case permanent_status.VENOM:
+                if (target.has_permanent_status(permanent_status.VENOM)) return null;
+                Effect.remove_status_from_player(
+                    {type: effect_types.PERMANENT_STATUS, status_key_name: permanent_status.POISON},
+                    target
+                );
+                return target.add_effect(effect_obj, ability, true).effect;
+            case permanent_status.POISON:
+                if (target.is_poisoned()) return null;
+                return target.add_effect(effect_obj, ability, true).effect;
+            case permanent_status.HAUNT:
+                if (target.has_permanent_status(permanent_status.HAUNT)) return null;
+                return target.add_effect(effect_obj, ability, true).effect;
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * Cures a status of a target, along with the effects that keep it. A status may have no effect, as when the target was
+     * downed by a hit or when it comes from a saved game.
+     * @returns whether the target had the status and was cured, and the removed effects.
+     */
+    static remove_status_from_player(effect_obj: EffectData, target: Player) {
+        const status = effect_obj.status_key_name;
+        const is_temporary = effect_obj.type === effect_types.TEMPORARY_STATUS;
+        const has_status = is_temporary
+            ? target.has_temporary_status(status as temporary_status)
+            : target.has_permanent_status(status as permanent_status);
+        if (!has_status || Math.random() >= (effect_obj.chance ?? 1)) {
+            return {cured: false, removed_effects: [] as Effect[]};
+        }
+
+        const removed_effects = target.effects.filter(effect => effect.add_status && effect.status_key_name === status);
+        removed_effects.forEach(effect => target.remove_effect(effect));
+        if (is_temporary) {
+            target.remove_temporary_status(status as temporary_status);
+        } else {
+            target.remove_permanent_status(status as permanent_status);
+        }
+        if (status === permanent_status.DOWNED) {
+            target.init_effect_turns_count();
+        }
+        return {cured: true, removed_effects: removed_effects};
+    }
+
+    /**
+     * Removes the boosts that abilities gave to a stat of a target. Boosts and drops of a stat add up, so all of them are
+     * removed if the total is a boost, and none if it's a drop.
+     * @returns the removed effects.
+     */
+    static remove_buffs_from_player(effect_obj: EffectData, target: Player) {
+        if (Math.random() >= (effect_obj.chance ?? 1)) return [];
+        target.update_all(); //previewing stats without buffs, as the status window does, sets the buffs to 0
+        const element_to_remove = effect_obj.element ?? elements.ALL_ELEMENTS;
+        const removed_effects = target.effects.filter(effect => {
+            if (effect.type !== effect_obj.type || !(effect.effect_owner_instance instanceof Ability)) return false;
+            if (!(effect.type in effect_type_elemental_stat)) {
+                return target.buff_stats[effect_type_stat[effect.type]] > 0;
+            }
+            if (element_to_remove !== elements.ALL_ELEMENTS && element_to_remove !== effect.element) return false;
+            const buffs = target.elemental_buff[effect_type_elemental_stat[effect.type]];
+            return effect.element === elements.ALL_ELEMENTS
+                ? _.sum(ordered_elements.map(element => buffs[element])) > 0
+                : buffs[effect.element] > 0;
+        });
+        removed_effects.forEach(effect => target.remove_effect(effect));
+        target.update_all();
+        return removed_effects;
     }
 
     static parse_effect_custom_msg(msg: string, target_name?: string, caster_name?: string) {

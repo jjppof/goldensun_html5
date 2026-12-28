@@ -153,15 +153,9 @@ export class BattleAnimationTester extends BattleBase {
         const djinn_name = this.action.djinn_key_name
             ? this.data.info.djinni_list[this.action.djinn_key_name].name
             : undefined;
-        await this.battle_log.add(
-            this.battle_log.add_ability(
-                this.action.caster,
-                ability,
-                null,
-                djinn_name,
-                this.action.item_slot !== undefined
-            )
-        );
+        for (const line of this.battle_log.get_ability_lines(this.action.caster, ability, null, djinn_name)) {
+            await this.battle_log.add(line);
+        }
 
         //executes the animation of the current ability
         await this.play_battle_animation(this.action, ability);

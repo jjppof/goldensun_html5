@@ -29,11 +29,26 @@ import {Ability, ability_types} from "../Ability";
 
 export const CRITICAL_CHANCE = 1 / 32;
 
-// 1/32 chance to miss with a standard attack, or a roughly 66% chance to miss with Delusion.
+// 1/32 chance to miss with a standard attack, and another 60% chance to miss with Delusion.
 export const EVASION_CHANCE = 1 / 32;
-export const DELUSION_MISS_CHANCE = 66 / 100;
+export const DELUSION_MISS_CHANCE = 153 / 256;
 
 export const DEATH_CURSE_TURNS_COUNT = 7;
+
+/** The chance that a hit wakes a sleeping target. */
+export const WAKE_UP_CHANCE = 1 / 4;
+
+/** Ailments and drops of stats can't end early while they have more turns left than this. */
+export const EARLY_END_MAX_TURNS = 5;
+
+/** With this luck or more, a target is immune to poison, venom, haunt and death curse. */
+export const LUCK_IMMUNITY = 40;
+
+/** The elemental power that items have, whoever uses them. */
+export const ITEM_POWER = 100;
+
+/** Summons don't take into account the max HP of a target above this value. */
+export const SUMMON_MAX_HP_LIMIT = 10000;
 
 export class BattleFormulas {
     static player_turn_speed(agility: number, priority_move = false, multi_turn = false) {
@@ -78,14 +93,19 @@ export class BattleFormulas {
         return this.base_damage(caster, target) * mult_mod + add_mod;
     }
 
+    /** The power of a player in an element. If there's no caster, it's the one of an item. */
+    static elemental_power(caster: Player, element: elements) {
+        if (!caster || element === elements.NO_ELEMENT || element === elements.ALL_ELEMENTS) {
+            return ITEM_POWER;
+        }
+        return caster.elemental_current[elemental_stats.POWER][element];
+    }
+
     static power_multiplier(caster: Player, target: Player, element: elements, is_psynergy = true) {
-        let caster_power = 100.0,
-            target_resist = 100.0;
+        const caster_power = this.elemental_power(caster, element);
+        let target_resist = 100.0;
         if (element !== elements.NO_ELEMENT && element !== elements.ALL_ELEMENTS) {
             target_resist = target.elemental_current[elemental_stats.RESIST][element];
-            if (caster !== undefined) {
-                caster_power = caster.elemental_current[elemental_stats.POWER][element];
-            }
         }
         const relative_power = _.clamp(caster_power - target_resist, ELEM_ATTR_MIN, ELEM_ATTR_MAX);
         return 1 + relative_power / (is_psynergy ? 200.0 : 400.0);
@@ -99,44 +119,48 @@ export class BattleFormulas {
     }
 
     static psynergy_damage(caster: Player, target: Player, power: number, element: elements) {
-        return power + this.power_multiplier(caster, target, element, true);
-    }
-
-    static item_damage(target: Player, power: number, element: elements) {
-        return power + this.power_multiplier(undefined, target, element, true);
+        return power * this.power_multiplier(caster, target, element, true);
     }
 
     static heal_ability(caster: Player, power: number, element: elements) {
-        let caster_power = 100.0;
-        if (element !== elements.NO_ELEMENT && element !== elements.ALL_ELEMENTS) {
-            caster_power = caster.elemental_current[elemental_stats.POWER][element];
-        }
-        return (power * caster_power) / 100.0;
+        return (power * this.elemental_power(caster, element)) / 100.0;
     }
 
-    static summon_damage(target: Player, power: number, djinni_used: number) {
-        return power + target.max_hp * djinni_used * 0.03;
+    static summon_damage(caster: Player, target: Player, power: number, djinni_used: number, element: elements) {
+        const max_hp = Math.min(target.max_hp, SUMMON_MAX_HP_LIMIT);
+        return this.psynergy_damage(caster, target, power + max_hp * djinni_used * 0.03, element);
     }
 
-    static ailment_success(
+    /**
+     * Rolls whether an effect takes hold on an opponent.
+     * @param base_chance the chance of the effect, before the elemental levels, luck and vulnerability change it.
+     * @param ratio how much of the chance is left, according to the distance to the center of the ability's range.
+     * @returns whether the effect takes hold.
+     */
+    static effect_success(
         caster: Player,
         target: Player,
         base_chance: number,
-        magnitude: number,
+        ratio: number,
         element: elements,
-        vulnerabity: number
+        vulnerability: number = 0
     ) {
         const relative_level =
-            caster.elemental_current[elemental_stats.LEVEL][element] -
-            target.elemental_current[elemental_stats.LEVEL][element];
+            (caster.elemental_current[elemental_stats.LEVEL][element] ?? 0) -
+            (target.elemental_current[elemental_stats.LEVEL][element] ?? 0);
         const luck_factor = target.luk >> 1;
-        vulnerabity = vulnerabity === undefined ? 0 : vulnerabity;
-        const chance = ((relative_level - luck_factor) * 3) / 100 + base_chance + vulnerabity * magnitude;
+        const chance = (((relative_level - luck_factor) * 3) / 100 + base_chance + vulnerability) * ratio;
         return chance >= Math.random();
     }
 
-    static ailment_recovery(player: Player, turn_number: number, base_chance: number) {
-        return (player.luk * 3 - turn_number * 5 + base_chance * 100) * 655 >= _.random(0, 0xffff);
+    /**
+     * Rolls whether an ailment or a drop of a stat ends before its time.
+     * @param remaining_turns the turns that it has left.
+     * @returns whether it ends.
+     */
+    static early_end(player: Player, remaining_turns: number, base_chance: number) {
+        if (remaining_turns > EARLY_END_MAX_TURNS) return false;
+        return (player.luk * 3 - remaining_turns * 5 + base_chance * 100) * 655 >= _.random(0, 0xffff);
     }
 
     static battle_poison_damage(player: Player, poison_type: permanent_status) {
@@ -163,8 +187,10 @@ export class BattleFormulas {
         target: Player,
         magnitude: number,
         djinn_used?: number,
-        increased_critical?: number
+        increased_critical?: number,
+        from_item?: boolean
     ) {
+        const elemental_caster = from_item ? null : caster;
         let damage = 0;
         if (ability.has_critical && (Math.random() < CRITICAL_CHANCE || Math.random() < increased_critical / 2)) {
             const mult_mod = ability.crit_mult_factor === undefined ? 1.25 : ability.crit_mult_factor;
@@ -192,13 +218,24 @@ export class BattleFormulas {
                     );
                     break;
                 case ability_types.BASE_DAMAGE:
-                    damage = BattleFormulas.psynergy_damage(caster, target, ability.ability_power, ability.element);
+                    damage = BattleFormulas.psynergy_damage(
+                        elemental_caster,
+                        target,
+                        ability.ability_power,
+                        ability.element
+                    );
                     break;
                 case ability_types.HEALING:
-                    damage = -BattleFormulas.heal_ability(caster, ability.ability_power, ability.element);
+                    damage = -BattleFormulas.heal_ability(elemental_caster, ability.ability_power, ability.element);
                     break;
                 case ability_types.SUMMON:
-                    damage = BattleFormulas.summon_damage(target, ability.ability_power, djinn_used);
+                    damage = BattleFormulas.summon_damage(
+                        caster,
+                        target,
+                        ability.ability_power,
+                        djinn_used,
+                        ability.element
+                    );
                     break;
                 case ability_types.DIRECT_DAMAGE:
                     damage = ability.ability_power;

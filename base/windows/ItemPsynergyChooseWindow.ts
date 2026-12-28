@@ -442,7 +442,15 @@ export class ItemPsynergyChooseWindow {
         description_window_text: TextObj
     ) {
         if (ability.type === ability_types.HEALING) {
-            const value = BattleFormulas.get_damage(ability, caster, dest_char, 1);
+            const value = BattleFormulas.get_damage(
+                ability,
+                caster,
+                dest_char,
+                1,
+                undefined,
+                undefined,
+                !this.is_psynergy_window
+            );
             const current_prop = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
             const max_prop = ability.affects_pp ? main_stats.MAX_PP : main_stats.MAX_HP;
             if (dest_char.has_permanent_status(permanent_status.DOWNED)) {

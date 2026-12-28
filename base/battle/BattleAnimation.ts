@@ -384,7 +384,8 @@ export class BattleAnimation {
     public game: Phaser.Game;
     public data: GoldenSun;
     public key_name: string;
-    public target_dodged: boolean;
+    /** The targets that dodged the ability. */
+    public dodged_sprites: PlayerSprite[];
     public ability_had_no_effect: boolean;
     public sprites_keys: SpriteKey[] | target_types;
     public x_sequence: DefaultAttr[] = [];
@@ -513,7 +514,7 @@ export class BattleAnimation {
         this.game = game;
         this.data = data;
         this.key_name = key_name;
-        this.target_dodged = false;
+        this.dodged_sprites = [];
         this.ability_had_no_effect = false;
         this.sprites_keys = sprites_keys ?? [];
         this.x_sequence = x_sequence ?? [];
@@ -577,7 +578,7 @@ export class BattleAnimation {
         battle_stage: BattleStage,
         background_sprites: Phaser.TileSprite[],
         sprite_key?: string,
-        target_dodged?: boolean,
+        dodged_sprites: PlayerSprite[] = [],
         ability_had_no_effect?: boolean
     ) {
         this.sprites = [];
@@ -601,7 +602,7 @@ export class BattleAnimation {
         this.group_enemy = group_enemy;
         this.super_group = super_group;
         this.battle_stage = battle_stage;
-        this.target_dodged = target_dodged;
+        this.dodged_sprites = dodged_sprites;
         this.ability_had_no_effect = ability_had_no_effect;
         this.trails_objs = [];
         this.trails_bmps = [];
@@ -984,8 +985,18 @@ export class BattleAnimation {
         });
     }
 
+    /** Whether all the targets dodged the ability. */
+    get all_dodged() {
+        return (
+            this.dodged_sprites.length > 0 && this.targets_sprites.every(sprite => this.dodged_sprites.includes(sprite))
+        );
+    }
+
     get_sprites(
-        seq: Pick<DefaultAttr, "sprite_index" | "per_target_key" | "dont_affect_shadow" | "affect_only_shadow">,
+        seq: Pick<
+            DefaultAttr,
+            "sprite_index" | "per_target_key" | "dont_affect_shadow" | "affect_only_shadow" | "ignore_if_dodge"
+        >,
         obj_propety?: string
     ): {
         [key: string]: {
@@ -1062,7 +1073,9 @@ export class BattleAnimation {
                     let player_sprites: PlayerSprite[] = [];
                     switch (index) {
                         case target_types.TARGETS:
-                            player_sprites = this.targets_sprites;
+                            player_sprites = seq.ignore_if_dodge
+                                ? this.targets_sprites.filter(sprite => !this.dodged_sprites.includes(sprite))
+                                : this.targets_sprites;
                             break;
                         case target_types.ALLIES:
                             player_sprites = this.allies_sprites;
@@ -1134,10 +1147,7 @@ export class BattleAnimation {
             dot_index >= 0 ? target_property.slice(dot_index + 1, target_property.length) : target_property;
         for (let i = 0; i < sequence.length; ++i) {
             const seq = sequence[i];
-            if (
-                (seq.ignore_if_dodge && this.target_dodged) ||
-                (seq.ignore_if_no_effect && this.ability_had_no_effect)
-            ) {
+            if ((seq.ignore_if_dodge && this.all_dodged) || (seq.ignore_if_no_effect && this.ability_had_no_effect)) {
                 continue;
             }
             const sprites = this.get_sprites(seq, obj_propety);
@@ -1341,9 +1351,10 @@ export class BattleAnimation {
         for (let i = 0; i < this.play_sequence.length; ++i) {
             const play_seq = this.play_sequence[i];
             if (
-                (play_seq.ignore_if_dodge && this.target_dodged) ||
+                (play_seq.ignore_if_dodge && this.all_dodged) ||
                 (play_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
+                index_promises_resolve[i](); //another entry may be waiting for this one
                 continue;
             }
             const sprites = this.get_sprites(play_seq);
@@ -1423,7 +1434,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.set_frame_sequence.length; ++i) {
             const set_frame_seq = this.set_frame_sequence[i];
             if (
-                (set_frame_seq.ignore_if_dodge && this.target_dodged) ||
+                (set_frame_seq.ignore_if_dodge && this.all_dodged) ||
                 (set_frame_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1459,7 +1470,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.blend_mode_sequence.length; ++i) {
             const blend_mode_seq = this.blend_mode_sequence[i];
             if (
-                (blend_mode_seq.ignore_if_dodge && this.target_dodged) ||
+                (blend_mode_seq.ignore_if_dodge && this.all_dodged) ||
                 (blend_mode_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1500,7 +1511,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.lighting_sequence.length; ++i) {
             const lighting_seq = this.lighting_sequence[i];
             if (
-                (lighting_seq.ignore_if_dodge && this.target_dodged) ||
+                (lighting_seq.ignore_if_dodge && this.all_dodged) ||
                 (lighting_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1691,7 +1702,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.sfx_sequence.length; ++i) {
             const sfx_seq = this.sfx_sequence[i];
             if (
-                (sfx_seq.ignore_if_dodge && this.target_dodged) ||
+                (sfx_seq.ignore_if_dodge && this.all_dodged) ||
                 (sfx_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1717,7 +1728,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.misc_sequence.length; ++i) {
             const misc_seq = this.misc_sequence[i];
             if (
-                (misc_seq.ignore_if_dodge && this.target_dodged) ||
+                (misc_seq.ignore_if_dodge && this.all_dodged) ||
                 (misc_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1768,7 +1779,7 @@ export class BattleAnimation {
         for (let i = 0; i < sequence.length; ++i) {
             const filter_seq = sequence[i];
             if (
-                (filter_seq.ignore_if_dodge && this.target_dodged) ||
+                (filter_seq.ignore_if_dodge && this.all_dodged) ||
                 (filter_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -1988,7 +1999,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.shake_sequence.length; ++i) {
             const shake_seq = this.shake_sequence[i];
             if (
-                (shake_seq.ignore_if_dodge && this.target_dodged) ||
+                (shake_seq.ignore_if_dodge && this.all_dodged) ||
                 (shake_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -2057,7 +2068,7 @@ export class BattleAnimation {
         for (let i = 0; i < this.blink_sequence.length; ++i) {
             const filter_seq = this.blink_sequence[i];
             if (
-                (filter_seq.ignore_if_dodge && this.target_dodged) ||
+                (filter_seq.ignore_if_dodge && this.all_dodged) ||
                 (filter_seq.ignore_if_no_effect && this.ability_had_no_effect)
             ) {
                 continue;
@@ -2155,13 +2166,13 @@ export class BattleAnimation {
             }
             this.stage_prev_value = to_value;
             const duration = (stage_angle_seq.duration as number) ?? 0;
+            let resolve_function: () => void;
+            const this_promise = new Promise<void>(resolve => (resolve_function = resolve));
+            this.promises.push(this_promise);
             const set_stage_angle = () => {
                 if (duration < 30) {
-                    if (is_absolute) {
-                        this.battle_stage.camera_angle.rad = to_value;
-                    } else {
-                        this.battle_stage.camera_angle.rad += to_value;
-                    }
+                    this.battle_stage.camera_angle.rad = to_value;
+                    resolve_function();
                 } else {
                     const tween = this.game.add
                         .tween(this.battle_stage.camera_angle)
@@ -2173,11 +2184,6 @@ export class BattleAnimation {
                                 : Phaser.Easing.Linear.None,
                             true
                         );
-                    let resolve_function: () => void;
-                    const this_promise = new Promise<void>(resolve => {
-                        resolve_function = resolve;
-                    });
-                    this.promises.push(this_promise);
                     tween.onStart.addOnce(() => {
                         this.battle_stage.pause_players_update = false;
                     });
@@ -2194,15 +2200,7 @@ export class BattleAnimation {
             if (start_delay < 30) {
                 set_stage_angle();
             } else {
-                let resolve_function: () => void;
-                const this_promise = new Promise<void>(resolve => {
-                    resolve_function = resolve;
-                });
-                this.promises.push(this_promise);
-                this.game.time.events.add(start_delay, () => {
-                    set_stage_angle();
-                    resolve_function();
-                });
+                this.game.time.events.add(start_delay, set_stage_angle);
             }
         }
     }

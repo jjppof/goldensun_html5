@@ -397,6 +397,12 @@
             "type": "temporary_status",
             "chance": 1.0,
             "add_status": false,
+            "status_key_name": "delusion",
+            "usage": "on_use"
+        },{
+            "type": "temporary_status",
+            "chance": 1.0,
+            "add_status": false,
             "status_key_name": "stun",
             "usage": "on_use"
         },{
@@ -409,19 +415,13 @@
             "type": "temporary_status",
             "chance": 1.0,
             "add_status": false,
-            "status_key_name": "delusion",
+            "status_key_name": "seal",
             "usage": "on_use"
         },{
             "type": "temporary_status",
             "chance": 1.0,
             "add_status": false,
             "status_key_name": "death_curse",
-            "usage": "on_use"
-        },{
-            "type": "temporary_status",
-            "chance": 1.0,
-            "add_status": false,
-            "status_key_name": "seal",
             "usage": "on_use"
         }],
         "ability_category": "item",
@@ -771,7 +771,7 @@
                 "quantity": 1.25,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -797,7 +797,7 @@
                 "quantity": 1.125,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -820,10 +820,11 @@
         "effects": [
             {
                 "type": "defense",
+                "chance": 0.7,
                 "quantity": 0.75,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -940,7 +941,7 @@
                 "quantity": 1.25,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -966,7 +967,7 @@
                 "quantity": 1.125,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -989,11 +990,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.45,
                 "add_status": true,
                 "status_key_name": "sleep",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1034,11 +1035,12 @@
         "effects": [
             {
                 "type": "resist",
+                "chance": 0.75,
                 "quantity": 40,
                 "operator": "minus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1061,11 +1063,12 @@
         "effects": [
             {
                 "type": "resist",
+                "chance": 0.75,
                 "quantity": 20,
                 "operator": "minus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1088,11 +1091,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1180,7 +1183,7 @@
                 "operator": "plus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1207,7 +1210,7 @@
                 "operator": "plus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "item",
@@ -1234,7 +1237,7 @@
                 "operator": "plus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1401,10 +1404,11 @@
         "effects": [
             {
                 "type": "defense",
+                "chance": 0.7,
                 "quantity": 0.875,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -1804,7 +1808,7 @@
         "is_field_psynergy": false,
         "effects": [{
             "type": "permanent_status",
-            "chance": 0.1,
+            "chance": 0.25,
             "add_status": true,
             "status_key_name": "haunt",
             "usage": "on_use"
@@ -1852,10 +1856,10 @@
         "is_field_psynergy": false,
         "effects": [{
             "type": "damage_input",
-            "quantity": 0.5,
+            "quantity": 1,
             "operator": "times",
             "usage": "on_use",
-            "chance": 0.5,
+            "chance": 0.65,
             "on_caster": true,
             "sub_effect": {
                 "type": "current_hp",
@@ -1909,6 +1913,7 @@
         "effects": [
             {
                 "type": "permanent_status",
+                "chance": 0.6,
                 "add_status": false,
                 "status_key_name": "downed",
                 "usage": "on_use"
@@ -2024,7 +2029,7 @@
                 "quantity": 1.25,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2047,11 +2052,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2077,7 +2082,7 @@
                 "quantity": 1.25,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2100,11 +2105,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.25,
+                "chance": 0.4,
                 "add_status": true,
                 "status_key_name": "stun",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2188,7 +2193,7 @@
                 "operator": "plus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2237,11 +2242,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -2309,11 +2314,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -2408,10 +2413,11 @@
         "effects": [
             {
                 "type": "attack",
+                "chance": 0.6,
                 "quantity": [0.25, 0.5],
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -2470,11 +2476,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.45,
                 "add_status": true,
                 "status_key_name": "sleep",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "psynergy",
@@ -2806,6 +2812,12 @@
             "type": "temporary_status",
             "chance": 1.0,
             "add_status": false,
+            "status_key_name": "delusion",
+            "usage": "on_use"
+        },{
+            "type": "temporary_status",
+            "chance": 1.0,
+            "add_status": false,
             "status_key_name": "stun",
             "usage": "on_use"
         },{
@@ -2818,7 +2830,13 @@
             "type": "temporary_status",
             "chance": 1.0,
             "add_status": false,
-            "status_key_name": "delusion",
+            "status_key_name": "seal",
+            "usage": "on_use"
+        },{
+            "type": "temporary_status",
+            "chance": 1.0,
+            "add_status": false,
+            "status_key_name": "death_curse",
             "usage": "on_use"
         }],
         "ability_category": "psynergy",
@@ -2876,7 +2894,7 @@
         "priority_move": false,
         "msg_type": "cast"
     },{
-        "key_name": "deluge",
+        "key_name": "drench",
         "name": "Drench",
         "description": "Attack with a torrent of water.",
         "type": "base_damage",
@@ -3037,7 +3055,8 @@
             "chance": 0.55,
             "add_status": true,
             "status_key_name": "seal",
-            "usage": "on_use"
+            "usage": "on_use",
+            "turns_quantity": 7
         }],
         "ability_category": "psynergy",
         "battle_animation_key": "bind",
@@ -3239,11 +3258,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -3266,11 +3285,12 @@
         "effects": [
             {
                 "type": "resist",
+                "chance": 0.75,
                 "quantity": 40,
                 "operator": "minus",
                 "usage": "on_use",
                 "element": "all_elements",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -3347,10 +3367,11 @@
         "effects": [
             {
                 "type": "defense",
+                "chance": 0.7,
                 "quantity": 0.75,
                 "operator": "times",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "djinn",
@@ -3427,11 +3448,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.1,
+                "chance": 0.65,
                 "add_status": true,
                 "status_key_name": "delusion",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "item",
@@ -3477,11 +3498,11 @@
         "effects": [
             {
                 "type": "temporary_status",
-                "chance": 0.25,
+                "chance": 0.4,
                 "add_status": true,
                 "status_key_name": "stun",
                 "usage": "on_use",
-                "turns_quantity": 5
+                "turns_quantity": 7
             }
         ],
         "ability_category": "skill",

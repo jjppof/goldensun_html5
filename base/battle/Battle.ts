@@ -2,20 +2,23 @@ import {
     permanent_status,
     temporary_status,
     on_catch_status_msg,
+    on_remove_status_msg,
     fighter_types,
     Player,
     main_stats,
     ailment_recovery_base_chances,
+    debuff_recovery_base_chances,
+    elemental_stats,
 } from "../Player";
 import {BattleStage} from "./BattleStage";
 import {BattleLog} from "./BattleLog";
 import {MainBattleMenu, PlayerAbilities, PlayerAbility} from "../main_menus/MainBattleMenu";
 import {Enemy} from "../Enemy";
-import {ability_types, Ability, ability_categories} from "../Ability";
+import {ability_types, Ability, ability_categories, ability_msg_types} from "../Ability";
 import {ChoosingTargetWindow} from "../windows/battle/ChoosingTargetWindow";
 import {EnemyAI} from "./EnemyAI";
-import {BattleFormulas, EVASION_CHANCE, DELUSION_MISS_CHANCE} from "./BattleFormulas";
-import {effect_types, Effect, EffectData, effect_usages, effect_names, effect_operators} from "../Effect";
+import {BattleFormulas, EVASION_CHANCE, DELUSION_MISS_CHANCE, WAKE_UP_CHANCE} from "./BattleFormulas";
+import {effect_types, Effect, EffectData, effect_usages, effect_operators} from "../Effect";
 import {ordered_elements, element_names, promised_wait} from "../utils";
 import {djinn_status, Djinn} from "../Djinn";
 import {ItemSlot, MainChar} from "../MainChar";
@@ -52,13 +55,26 @@ enum battle_phases {
     END, // End (the last enemy has fallen, exp/gold/drops are awarded)
 }
 
+/** Something to show on the stage and in the log after the animation of an ability. */
+type StageMessage = {
+    msg?: string;
+    /** A fighter whose pose may have changed. */
+    update_pose?: Enemy | MainChar;
+    /** A fighter that ran out of HP. */
+    defeated?: Enemy | MainChar;
+    update_chars_info?: boolean;
+};
+
 export class Battle extends BattleBase {
     public battle_menu: MainBattleMenu;
 
     public target_window: ChoosingTargetWindow;
 
     public battle_phase: number;
+    /** The effects that end by themselves or with the battle. */
     public on_going_effects: Effect[];
+    /** The boosts of power that summons gave. */
+    public summon_boosts: Effect[];
     public allies_defeated: boolean;
     public enemies_defeated: boolean;
     public can_escape: boolean;
@@ -105,6 +121,7 @@ export class Battle extends BattleBase {
 
         this.battle_phase = battle_phases.NONE;
         this.on_going_effects = [];
+        this.summon_boosts = [];
         this.round_end_effects = [];
         this.allies_defeated = false;
         this.enemies_defeated = false;
@@ -480,7 +497,7 @@ export class Battle extends BattleBase {
     }
 
     async check_downed(target: Enemy | MainChar) {
-        if (target.current_hp === 0) {
+        if (target.current_hp === 0 && !target.is_downed()) {
             await this.down_a_char(target);
             await this.battle_log.add(on_catch_status_msg[permanent_status.DOWNED](target));
             await this.wait_for_key();
@@ -497,13 +514,41 @@ export class Battle extends BattleBase {
             return true;
         });
         target.add_permanent_status(permanent_status.DOWNED);
-        const player_sprite = _.find(this.battle_stage.sprites, {player_instance: target});
-        player_sprite.set_action(battle_actions.DOWNED);
+        this.update_pose(target);
         if (target.fighter_type === fighter_types.ENEMY) {
             if ((target as Enemy).defeat_voice) {
                 this.data.audio.play_se((target as Enemy).defeat_voice);
             }
-            await player_sprite.unmount_by_dissolving();
+            await this.get_sprite(target).unmount_by_dissolving();
+        }
+    }
+
+    get_sprite(fighter: Enemy | MainChar) {
+        return this.battle_stage.sprites.find(sprite => sprite.player_instance === fighter);
+    }
+
+    /** Sets the pose that a fighter has according to its status. */
+    update_pose(fighter: Enemy | MainChar) {
+        const pose = fighter.is_paralyzed(true, true) ? battle_actions.DOWNED : battle_actions.IDLE;
+        this.get_sprite(fighter).set_action(pose);
+    }
+
+    /** Shows what an ability caused. */
+    async show_on_stage(messages: StageMessage[]) {
+        for (const message of messages) {
+            if (message.update_pose) {
+                this.update_pose(message.update_pose);
+            }
+            if (message.update_chars_info) {
+                this.battle_menu.chars_status_window.update_chars_info();
+            }
+            if (message.msg) {
+                await this.battle_log.add(message.msg);
+                await this.wait_for_key();
+            }
+            if (message.defeated) {
+                await this.check_downed(message.defeated);
+            }
         }
     }
 
@@ -563,7 +608,11 @@ export class Battle extends BattleBase {
         //gets the ability of this phase
         let ability = await this.get_phase_ability(action);
         if (!ability) {
-            await this.wait_for_key();
+            //who couldn't act when the round started has no ability to use, even if it can act now
+            if (action.key_name) {
+                await this.battle_log.add(`${action.key_name} ability key not registered.`);
+                await this.wait_for_key();
+            }
 
             //check for poison damage
             await this.check_poison_damage(action);
@@ -610,9 +659,15 @@ export class Battle extends BattleBase {
 
         //logs ability to be casted
         const djinn_name = action.djinn_key_name ? this.data.info.djinni_list[action.djinn_key_name].name : undefined;
-        await this.battle_log.add(
-            this.battle_log.add_ability(action.caster, ability, item_name, djinn_name, action.item_slot !== undefined)
-        );
+        let msg_type = ability.msg_type;
+        if (unleash_info.has_unleashed) {
+            msg_type = ability_msg_types.ITEM_UNLEASH;
+        } else if (action.item_slot) {
+            msg_type = ability_msg_types.USE;
+        }
+        for (const line of this.battle_log.get_ability_lines(action.caster, ability, item_name, djinn_name, msg_type)) {
+            await this.battle_log.add(line);
+        }
 
         //check if is possible to cast ability due to seal
         if (
@@ -678,77 +733,46 @@ export class Battle extends BattleBase {
         this.check_for_attack_dodge(action, ability);
 
         //apply ability damage
-        let damage_results: ReturnType<Battle["apply_damage"]> = [];
+        let damage_messages: StageMessage[] = [];
         if (![ability_types.UTILITY, ability_types.EFFECT_ONLY].includes(ability.type)) {
-            damage_results = this.apply_damage(action, ability);
+            damage_messages = this.apply_damage(action, ability);
         }
 
         //check whether a party is defeated due to damages
         this.check_parties();
 
         //apply ability effects
-        let effects_results: ReturnType<Battle["apply_effects"]> = null;
-        let end_turn_effect = false;
-        let ability_had_no_effect = false;
+        let effects_result: ReturnType<Battle["apply_effects"]> = null;
         if (this.battle_phase !== battle_phases.END) {
-            for (let i = 0; i < ability.effects.length; ++i) {
-                const effect = ability.effects[i];
-                if (effect.usage === effect_usages.ON_USE) {
-                    effects_results = await this.apply_effects(action, ability, effect);
-                    end_turn_effect = effects_results.end_turn_effect;
-                    ability_had_no_effect = effects_results.had_no_effect;
-                } else if (effect.usage === effect_usages.BATTLE_ROUND_END) {
+            effects_result = this.apply_effects(
+                action,
+                ability,
+                ability.effects.filter(effect => effect.usage === effect_usages.ON_USE)
+            );
+            ability.effects
+                .filter(effect => effect.usage === effect_usages.BATTLE_ROUND_END)
+                .forEach(effect => {
                     this.round_end_effects.push({
                         action: action,
                         ability: ability,
                         effect: effect,
                     });
-                }
-            }
+                });
         }
 
         //executes the animation of the current ability
-        await this.play_battle_animation(action, ability, ability_had_no_effect);
+        await this.play_battle_animation(action, ability, effects_result?.had_no_effect);
 
-        //apply damage effects on stage
-        for (let damage_result of damage_results) {
-            if (damage_result.update_chars_info) {
-                this.battle_menu.chars_status_window.update_chars_info();
-            }
-            if (damage_result.check_downed) {
-                await this.check_downed(damage_result.check_downed);
-            }
-            if (damage_result.msg) {
-                await this.battle_log.add(damage_result.msg);
-                await this.wait_for_key();
-            }
-        }
+        //shows the damage on stage
+        await this.show_on_stage(damage_messages);
 
         if (this.battle_phase === battle_phases.END) {
             this.check_phases();
             return;
         }
 
-        //apply effects on stage
-        if (effects_results) {
-            for (let msg_info of effects_results.log_messages) {
-                if (msg_info.action_changes) {
-                    for (let action_change of msg_info.action_changes) {
-                        action_change.player_sprite.set_action(action_change.action);
-                    }
-                }
-                if (msg_info.update_chars_info) {
-                    this.battle_menu.chars_status_window.update_chars_info();
-                }
-                if (msg_info.check_downed) {
-                    await this.check_downed(msg_info.check_downed);
-                }
-                if (msg_info.msg) {
-                    await this.battle_log.add(msg_info.msg);
-                    await this.wait_for_key();
-                }
-            }
-        }
+        //shows the effects on stage
+        await this.show_on_stage(effects_result.messages);
 
         //check whether a party is defeated due to effects
         this.check_parties();
@@ -775,7 +799,7 @@ export class Battle extends BattleBase {
         //check for death curse end
         await this.check_death_curse(action);
 
-        if (end_turn_effect) {
+        if (effects_result.end_turn_effect) {
             this.battle_phase = battle_phases.ROUND_END;
         }
 
@@ -785,6 +809,7 @@ export class Battle extends BattleBase {
     check_for_attack_dodge(action: PlayerAbility, ability: Ability) {
         for (let i = 0; i < action.targets.length; ++i) {
             const target_info = action.targets[i];
+            target_info.dodged = false;
             if (target_info.magnitude === null) {
                 continue;
             }
@@ -797,7 +822,8 @@ export class Battle extends BattleBase {
                 continue;
             }
 
-            if (ability.can_be_evaded) {
+            //who can't move can't dodge
+            if (ability.can_be_evaded && !target_instance.is_paralyzed()) {
                 //check whether the target is going to evade the caster attack
                 if (
                     Math.random() < EVASION_CHANCE ||
@@ -836,16 +862,13 @@ export class Battle extends BattleBase {
         }
     }
 
-    apply_damage(
-        action: PlayerAbility,
-        ability: Ability
-    ): {
-        msg?: string;
-        check_downed?: Enemy | MainChar;
-        update_chars_info?: boolean;
-    }[] {
+    /**
+     * Applies the damage of an ability to its targets. The HP changes at once, but what has to be shown is returned, to show
+     * it after the animation.
+     */
+    apply_damage(action: PlayerAbility, ability: Ability): StageMessage[] {
         let increased_crit: number;
-        let return_obj: ReturnType<Battle["apply_damage"]> = [];
+        const messages: StageMessage[] = [];
 
         if (ability.has_critical) {
             //check for effects that increases critical chance
@@ -869,13 +892,9 @@ export class Battle extends BattleBase {
             if (target_instance.fighter_type === fighter_types.ENEMY && (target_instance as Enemy).fled) {
                 continue;
             }
-            if (ability.can_be_evaded) {
-                //check whether the target is going to evade the caster attack
-                if (target_info.dodged) {
-                    target_info.dodged = false; //reset
-                    return_obj.push({msg: `${target_instance.name} nimbly dodges the blow!`});
-                    return return_obj;
-                }
+            if (target_info.dodged) {
+                messages.push({msg: `${target_instance.name} nimbly dodges the blow!`});
+                continue;
             }
 
             let djinn_used: number;
@@ -888,7 +907,8 @@ export class Battle extends BattleBase {
                 target_instance,
                 target_info.magnitude,
                 djinn_used,
-                increased_crit
+                increased_crit,
+                Boolean(action.item_slot)
             );
 
             if (damage >= 0) {
@@ -901,52 +921,26 @@ export class Battle extends BattleBase {
 
             const current_property = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
             const max_property = ability.affects_pp ? main_stats.MAX_PP : main_stats.MAX_HP;
-            target_instance[current_property] = _.clamp(
-                target_instance[current_property] - damage,
-                0,
-                target_instance[max_property]
-            );
+            const previous_value = target_instance[current_property];
+            target_instance[current_property] = _.clamp(previous_value - damage, 0, target_instance[max_property]);
+            const issued_damage = previous_value - target_instance[current_property];
 
-            return_obj.push({
-                msg: this.battle_log.add_damage(damage, target_instance, ability.affects_pp),
-                check_downed: target_instance,
+            messages.push({
+                msg: this.battle_log.get_damage_message(damage, target_instance, ability.affects_pp),
+                defeated: target_instance.current_hp === 0 ? target_instance : undefined,
                 update_chars_info: true,
             });
 
-            if (
-                !ability.affects_pp &&
-                damage > 0 &&
-                target_instance.current_hp > 0 &&
-                target_instance.has_temporary_status(temporary_status.SLEEP)
-            ) {
-                //random wake-up in case of damage
-                if (Math.random() < 0.25) {
-                    const effects_to_remove: Effect[] = [];
-                    for (let i = 0; target_instance.effects; ++i) {
-                        const effect = target_instance.effects[i];
-                        if (effect.add_status && effect.status_key_name === temporary_status.SLEEP) {
-                            target_instance.remove_effect(effect);
-                            target_instance.update_all();
-                            effects_to_remove.push(effect);
-                            const msg = this.battle_log.add_recover_effect(effect);
-                            return_obj.push({msg: msg});
-                        }
-                    }
-                    if (effects_to_remove.length) {
-                        this.on_going_effects = this.on_going_effects.filter(
-                            effect => !effects_to_remove.includes(effect)
-                        );
-                    }
-                }
-            }
-
             for (let j = 0; j < ability.effects.length; ++j) {
                 const effect_obj = ability.effects[j];
-                if (effect_obj.type === effect_types.DAMAGE_INPUT) {
+                if (
+                    effect_obj.type === effect_types.DAMAGE_INPUT &&
+                    Effect.takes_hold(effect_obj, action.caster, target_instance, ability, target_info.magnitude)
+                ) {
                     //apply effects of this ability that depends on the issued damage value
                     const player = effect_obj.on_caster ? action.caster : target_instance;
-                    const damage_input_effect = player.add_effect(effect_obj, ability).effect;
-                    const effect_result = damage_input_effect.apply_effect(damage);
+                    const damage_input_effect = player.add_effect(Effect.roll_dice(effect_obj), ability).effect;
+                    const effect_result = damage_input_effect.apply_effect(issued_damage);
 
                     if (
                         [effect_types.CURRENT_HP, effect_types.CURRENT_PP].includes(damage_input_effect.sub_effect.type)
@@ -954,31 +948,53 @@ export class Battle extends BattleBase {
                         const effect_damage = effect_result.before - effect_result.after;
 
                         if (effect_damage !== 0) {
-                            if (damage_input_effect.custom_msg) {
-                                const parsed_msg = Effect.parse_effect_custom_msg(
-                                    damage_input_effect.custom_msg,
-                                    target_instance.name,
-                                    action.caster.name
-                                );
-                                return_obj.push({msg: parsed_msg});
-                            } else {
-                                return_obj.push({
-                                    msg: this.battle_log.add_damage(
-                                        effect_damage,
-                                        player,
-                                        damage_input_effect.sub_effect.type === effect_types.CURRENT_PP
-                                    ),
-                                });
-                            }
+                            const msg = damage_input_effect.custom_msg
+                                ? Effect.parse_effect_custom_msg(
+                                      damage_input_effect.custom_msg,
+                                      target_instance.name,
+                                      action.caster.name
+                                  )
+                                : this.battle_log.get_damage_message(
+                                      effect_damage,
+                                      player,
+                                      damage_input_effect.sub_effect.type === effect_types.CURRENT_PP
+                                  );
+                            messages.push({
+                                msg: msg,
+                                defeated: player.current_hp === 0 ? player : undefined,
+                                update_chars_info: true,
+                            });
                         }
-                        return_obj.push({check_downed: player, update_chars_info: true});
                     }
                     player.remove_effect(damage_input_effect);
                 }
             }
+
+            if (!ability.affects_pp && issued_damage > 0 && this.wakes_up(target_instance)) {
+                const {removed_effects} = Effect.remove_status_from_player(
+                    {type: effect_types.TEMPORARY_STATUS, status_key_name: temporary_status.SLEEP},
+                    target_instance
+                );
+                this.on_going_effects = _.difference(this.on_going_effects, removed_effects);
+                messages.push({msg: on_remove_status_msg[temporary_status.SLEEP](target_instance)});
+            }
         }
 
-        return return_obj;
+        return messages;
+    }
+
+    /** Rolls whether a target that was hit wakes up. It can't in the same round that it fell asleep. */
+    wakes_up(target: Enemy | MainChar) {
+        if (target.current_hp === 0 || !target.has_temporary_status(temporary_status.SLEEP)) {
+            return false;
+        }
+        const sleep_effect = target.effects.find(
+            effect => effect.add_status && effect.status_key_name === temporary_status.SLEEP
+        );
+        if (sleep_effect && sleep_effect.turns_quantity !== -1) {
+            if (target.get_effect_turns_count(sleep_effect) === sleep_effect.turns_quantity) return false;
+        }
+        return Math.random() < WAKE_UP_CHANCE;
     }
 
     async check_if_char_is_paralyzed(action: PlayerAbility) {
@@ -1064,6 +1080,7 @@ export class Battle extends BattleBase {
     }
 
     async check_if_ability_will_unleash(action: PlayerAbility, ability: Ability, item_name: string) {
+        let has_unleashed = false;
         if (
             action.caster.fighter_type === fighter_types.ALLY &&
             ability !== undefined &&
@@ -1077,6 +1094,7 @@ export class Battle extends BattleBase {
                 const weapon = this.data.info.items_list[caster.equip_slots.weapon.key_name];
 
                 if (Math.random() < weapon.unleash_rate) {
+                    has_unleashed = true;
                     item_name = weapon.name;
                     action.key_name = weapon.unleash_ability;
                     ability = this.data.info.abilities_list[weapon.unleash_ability];
@@ -1088,6 +1106,7 @@ export class Battle extends BattleBase {
         return {
             ability: ability,
             item_name: item_name,
+            has_unleashed: has_unleashed,
         };
     }
 
@@ -1128,26 +1147,42 @@ export class Battle extends BattleBase {
         return false;
     }
 
+    /** Raises the power of who casted a summon in its elements. It lasts until the end of the battle. */
     async apply_summon_power_buff(action: PlayerAbility, ability: Ability) {
         if (ability.ability_category === ability_categories.SUMMON) {
+            const caster = action.caster;
             const requirements = this.data.info.summons_list[ability.key_name].requirements;
             for (let i = 0; i < ordered_elements.length; ++i) {
                 const element = ordered_elements[i];
                 const power = BattleFormulas.summon_power(requirements[element]);
-                if (power > 0) {
-                    action.caster.add_effect(
-                        {
-                            type: effect_types.POWER,
-                            quantity: power,
-                            operator: effect_operators.PLUS,
-                            element: element,
-                        },
-                        ability,
-                        true
-                    );
 
+                //the boosts of several summons don't add up: the biggest one replaces the others
+                const current_boost = this.summon_boosts.find(
+                    boost => boost.element === element && caster.effects.includes(boost)
+                );
+                if (power <= ((current_boost?.quantity as number) ?? 0)) continue;
+
+                const previous_power = caster.elemental_current[elemental_stats.POWER][element];
+                if (current_boost) {
+                    this.stop_effects([current_boost]);
+                }
+                const boost = caster.add_effect(
+                    {
+                        type: effect_types.POWER,
+                        quantity: power,
+                        operator: effect_operators.PLUS,
+                        element: element,
+                    },
+                    ability
+                ).effect;
+                this.summon_boosts.push(boost);
+                this.on_going_effects.push(boost);
+                caster.update_all();
+
+                const difference = caster.elemental_current[elemental_stats.POWER][element] - previous_power;
+                if (difference > 0) {
                     await this.battle_log.add(
-                        `${action.caster.name}'s ${element_names[element]} Power rises by ${power}!`
+                        `${caster.name}'s ${element_names[element]} Power rises by ${difference}!`
                     );
                     await this.wait_for_key();
                 }
@@ -1211,12 +1246,16 @@ export class Battle extends BattleBase {
             });
 
             if (action.caster.get_effect_turns_count(this_effect) === 1) {
-                action.caster.current_hp = 0;
-                await this.down_a_char(action.caster);
-                await this.battle_log.add(`The Grim Reaper calls out to ${action.caster.name}`);
-                await this.wait_for_key();
+                await this.fulfill_death_curse(action.caster);
             }
         }
+    }
+
+    async fulfill_death_curse(fighter: Enemy | MainChar) {
+        fighter.current_hp = 0;
+        await this.down_a_char(fighter);
+        await this.battle_log.add(`The Grim Reaper calls out to ${fighter.name}`);
+        await this.wait_for_key();
     }
 
     /*
@@ -1240,38 +1279,40 @@ And Candle Curse (countdown to death) can be "advanced".
 So, if a character will die after 5 turns and you land another Curse on them, it will drop the remaining count to 4.
 */
 
-    apply_effects(
-        action: PlayerAbility,
-        ability: Ability,
-        effect_obj: EffectData
-    ): {
-        end_turn_effect: boolean;
-        had_no_effect: boolean;
-        log_messages: {
-            msg?: string;
-            action_changes?: {
-                player_sprite: PlayerSprite;
-                action: battle_actions;
-            }[];
-            check_downed?: Enemy | MainChar;
-            update_chars_info?: boolean;
-        }[];
-    } {
-        type LogMessage = ReturnType<Battle["apply_effects"]>["log_messages"][0];
-        let effect_result: ReturnType<Player["add_effect"]>;
-        let return_obj: ReturnType<Battle["apply_effects"]> = {
-            end_turn_effect: false,
+    /**
+     * Applies effects of an ability to its targets. The stats change at once, but what has to be shown is returned, to show
+     * it after the animation.
+     */
+    apply_effects(action: PlayerAbility, ability: Ability, effects: EffectData[]) {
+        const result = {
+            end_turn_effect: effects.some(effect => effect.type === effect_types.END_THE_ROUND),
             had_no_effect: false,
-            log_messages: [],
+            messages: [] as StageMessage[],
         };
-
-        if (effect_obj.type === effect_types.END_THE_ROUND) {
-            return_obj.log_messages.push({msg: "Everybody is resting!"});
-            return_obj.end_turn_effect = true;
-            return return_obj;
-        } else if (effect_obj.type === effect_types.FLEE) {
-            return return_obj;
+        if (result.end_turn_effect) {
+            result.messages.push({msg: "Everybody is resting!"});
         }
+
+        //the others don't depend on the targets, or are applied in another function
+        const target_effects = effects.filter(effect => {
+            return ![
+                effect_types.END_THE_ROUND,
+                effect_types.FLEE,
+                effect_types.SET_DJINN,
+                effect_types.DAMAGE_INPUT,
+            ].includes(effect.type);
+        });
+        if (!target_effects.length) {
+            return result;
+        }
+
+        const revives = (effect: EffectData) =>
+            effect.type === effect_types.PERMANENT_STATUS &&
+            effect.status_key_name === permanent_status.DOWNED &&
+            !effect.add_status;
+        const is_revive_ability = target_effects.some(revives);
+        let affected_targets = 0;
+        let unaffected_targets = 0;
 
         for (let j = 0; j < action.targets.length; ++j) {
             const target_info = action.targets[j];
@@ -1280,331 +1321,253 @@ So, if a character will die after 5 turns and you land another Curse on them, it
             }
 
             const target_instance = target_info.target.instance;
-            if (!ability.affects_downed && target_instance.is_downed()) {
+            if (!ability.affects_downed && target_instance.current_hp === 0) {
                 continue;
             }
             if (target_instance.fighter_type === fighter_types.ENEMY && (target_instance as Enemy).fled) {
                 continue;
             }
 
-            switch (effect_obj.type) {
-                case effect_types.PERMANENT_STATUS:
-                case effect_types.TEMPORARY_STATUS:
-                    if (effect_obj.add_status) {
-                        const added_effect = Effect.add_status_to_player(
-                            effect_obj,
-                            action.caster,
-                            target_instance,
-                            ability,
-                            target_info.magnitude
-                        );
-                        const log_msg: LogMessage = {msg: "", action_changes: undefined};
-                        return_obj.log_messages.push(log_msg);
-                        if (added_effect) {
-                            if (added_effect.type === effect_types.TEMPORARY_STATUS) {
-                                this.on_going_effects.push(added_effect);
-                            }
-                            if (
-                                [permanent_status.DOWNED, temporary_status.STUN].includes(added_effect.status_key_name)
-                            ) {
-                                const player_sprite = _.find(this.battle_stage.sprites, {
-                                    player_instance: added_effect.char,
-                                });
-                                log_msg.action_changes = [
-                                    {
-                                        player_sprite: player_sprite,
-                                        action: battle_actions.DOWNED,
-                                    },
-                                ];
-                            }
-                            log_msg.msg = on_catch_status_msg[effect_obj.status_key_name](target_instance);
-                        } else {
-                            log_msg.msg = `But it has no effect on ${target_instance.name}!`;
-                            return_obj.had_no_effect = true;
-                        }
-                    } else {
-                        const removed_items = Effect.remove_status_from_player(effect_obj, target_instance);
-                        for (let i = 0; i < removed_items.removed_effects.length; ++i) {
-                            const log_msg: LogMessage = {msg: "", action_changes: undefined};
-                            return_obj.log_messages.push(log_msg);
-                            const removed_effect = removed_items.removed_effects[i];
-                            if (
-                                [permanent_status.DOWNED, temporary_status.STUN].includes(
-                                    removed_effect.status_key_name
-                                )
-                            ) {
-                                const player_sprite = _.find(this.battle_stage.sprites, {
-                                    player_instance: removed_effect.char,
-                                });
-                                log_msg.action_changes = [
-                                    {
-                                        player_sprite: player_sprite,
-                                        action: battle_actions.IDLE,
-                                    },
-                                ];
-                            }
-                            if (removed_effect.type === effect_types.TEMPORARY_STATUS) {
-                                this.on_going_effects = this.on_going_effects.filter(effect => {
-                                    return effect !== effect;
-                                });
-                            }
-                            log_msg.msg = this.battle_log.add_recover_effect(removed_effect);
-                        }
-                        //this for is for the statuses that don't have an associated effect
-                        for (let i = 0; i < removed_items.status_removed.length; ++i) {
-                            const removed_status = removed_items.status_removed[i];
-                            const log_msg: LogMessage = {msg: "", action_changes: undefined};
-                            return_obj.log_messages.push(log_msg);
-                            if ([permanent_status.DOWNED, temporary_status.STUN].includes(removed_status)) {
-                                const player_sprite = _.find(this.battle_stage.sprites, {
-                                    player_instance: target_instance,
-                                });
-                                log_msg.action_changes = [
-                                    {
-                                        player_sprite: player_sprite,
-                                        action: battle_actions.IDLE,
-                                    },
-                                ];
-                            }
-                            log_msg.msg = this.battle_log.add_recover_effect(effect_obj, target_instance);
-                        }
+            if (target_info.dodged) {
+                if (ability.type === ability_types.EFFECT_ONLY) {
+                    result.messages.push({msg: `${target_instance.name} nimbly dodges the blow!`});
+                }
+                continue;
+            }
+
+            let was_affected = false;
+            const was_downed = target_instance.is_downed();
+            for (const effect_obj of target_effects) {
+                if (is_revive_ability && !revives(effect_obj)) {
+                    //nothing else works on a target that couldn't be revived
+                    if (target_instance.is_downed()) continue;
+                    //the HP is only for who was revived
+                    if (!was_downed && effect_obj.type === effect_types.CURRENT_HP) continue;
+                }
+
+                const messages = this.apply_effect_to_target(action, ability, effect_obj, target_info);
+                if (messages) {
+                    was_affected = true;
+                    result.messages.push(...messages);
+                }
+            }
+            const buffs_to_remove = target_effects.filter(effect => effect.remove_buff);
+            if (buffs_to_remove.length && !target_instance.is_downed()) {
+                was_affected = true;
+                result.messages.push(this.remove_buffs(target_instance, buffs_to_remove));
+            }
+
+            if (was_affected) {
+                ++affected_targets;
+            } else {
+                ++unaffected_targets;
+                //an attack doesn't tell that its added effect failed
+                if (ability.type === ability_types.EFFECT_ONLY) {
+                    result.messages.push({msg: `But it has no effect on ${target_instance.name}!`});
+                }
+            }
+        }
+        result.had_no_effect = unaffected_targets > 0 && affected_targets === 0;
+        return result;
+    }
+
+    /**
+     * Applies an effect of an ability to one of its targets.
+     * @returns what has to be shown, or null if it had no effect.
+     */
+    apply_effect_to_target(
+        action: PlayerAbility,
+        ability: Ability,
+        effect_obj: EffectData,
+        target_info: Target
+    ): StageMessage[] {
+        const target_instance = target_info.target.instance;
+
+        switch (effect_obj.type) {
+            case effect_types.PERMANENT_STATUS:
+            case effect_types.TEMPORARY_STATUS:
+                const status = effect_obj.status_key_name;
+                const pose_changes = [permanent_status.DOWNED, temporary_status.STUN].includes(status);
+                let get_msg: typeof on_catch_status_msg[permanent_status];
+                if (effect_obj.add_status) {
+                    const added_effect = Effect.add_status_to_player(
+                        effect_obj,
+                        action.caster,
+                        target_instance,
+                        ability,
+                        target_info.magnitude
+                    );
+                    if (!added_effect) return null;
+                    if (added_effect.type === effect_types.TEMPORARY_STATUS) {
+                        this.on_going_effects = _.union(this.on_going_effects, [added_effect]);
                     }
-                    break;
+                    get_msg = on_catch_status_msg[status];
+                } else {
+                    const {cured, removed_effects} = Effect.remove_status_from_player(effect_obj, target_instance);
+                    if (!cured) return null;
+                    this.on_going_effects = _.difference(this.on_going_effects, removed_effects);
+                    get_msg = on_remove_status_msg[status];
+                }
+                return [
+                    {
+                        msg: effect_obj.show_msg === false ? "" : get_msg?.(target_instance),
+                        update_pose: pose_changes ? target_instance : undefined,
+                    },
+                ];
 
-                case effect_types.CURRENT_HP:
-                    const log_msg: LogMessage = {msg: "", check_downed: undefined, update_chars_info: false};
-                    effect_result = target_instance.add_effect(effect_obj, ability, true);
-                    if (effect_result.effect.show_msg) {
-                        const damage = effect_result.changes.before - effect_result.changes.after;
-                        log_msg.msg = this.battle_log.add_damage(damage, target_instance);
-                        log_msg.update_chars_info = true;
-                    }
+            case effect_types.CURRENT_HP:
+            case effect_types.CURRENT_PP:
+                const is_pp = effect_obj.type === effect_types.CURRENT_PP;
+                const effect_result = target_instance.add_effect(effect_obj, ability, true);
+                if (effect_result.effect.turns_quantity !== -1) {
+                    this.on_going_effects.push(effect_result.effect);
+                } else {
+                    target_instance.remove_effect(effect_result.effect);
+                }
+                const damage = effect_result.changes.before - effect_result.changes.after;
+                return [
+                    {
+                        msg: effect_result.effect.show_msg
+                            ? this.battle_log.get_damage_message(damage, target_instance, is_pp)
+                            : "",
+                        defeated: target_instance.current_hp === 0 ? target_instance : undefined,
+                        update_chars_info: true,
+                    },
+                ];
 
-                    log_msg.check_downed = target_instance;
+            case effect_types.MAX_HP:
+            case effect_types.MAX_PP:
+            case effect_types.ATTACK:
+            case effect_types.DEFENSE:
+            case effect_types.AGILITY:
+            case effect_types.LUCK:
+            case effect_types.POWER:
+            case effect_types.RESIST:
+                if (effect_obj.remove_buff) return null; //see remove_buffs()
+                if (!Effect.takes_hold(effect_obj, action.caster, target_instance, ability, target_info.magnitude)) {
+                    return null;
+                }
+                const stat_effect = target_instance.add_effect(Effect.roll_dice(effect_obj), ability).effect;
+                target_instance.update_all();
+                this.on_going_effects.push(stat_effect);
+                if (stat_effect.turns_quantity !== -1) {
+                    target_instance.set_effect_turns_count(stat_effect, stat_effect.turns_quantity, false);
+                }
+                return [
+                    {
+                        msg: stat_effect.show_msg ? this.battle_log.get_stat_change_message(stat_effect) : "",
+                        update_chars_info: true,
+                    },
+                ];
 
-                    if (effect_result.effect.turns_quantity !== -1) {
-                        this.on_going_effects.push(effect_result.effect);
-                    } else {
-                        target_instance.remove_effect(effect_result.effect);
-                    }
+            case effect_types.PARALYZE:
+                target_instance.remove_effect(target_instance.add_effect(effect_obj, ability, true).effect);
+                if (!target_instance.paralyzed_by_effect) return null;
+                return [{msg: `${target_instance.name} has become unable to move!`}];
 
-                    break;
+            case effect_types.TURNS:
+                const turns_effect = target_instance.add_effect(effect_obj, ability, true).effect;
+                this.on_going_effects.push(turns_effect);
+                target_instance.set_effect_turns_count(turns_effect, turns_effect.turns_quantity, false);
+                return [{msg: `${target_instance.name} readies for action!`}];
 
-                case effect_types.CURRENT_PP:
-                    effect_result = target_instance.add_effect(effect_obj, ability, true);
-                    if (effect_result.effect.show_msg) {
-                        const damage = effect_result.changes.before - effect_result.changes.after;
-                        return_obj.log_messages.push({
-                            msg: this.battle_log.add_damage(damage, target_instance, true),
-                            update_chars_info: true,
-                        });
-                    }
+            case effect_types.COUNTER_STRIKE:
+                this.data.logger.log_message('"counter_strike" effect is not available yet.');
+                return [];
 
-                    if (effect_result.effect.turns_quantity !== -1) {
-                        this.on_going_effects.push(effect_result.effect);
-                    } else {
-                        target_instance.remove_effect(effect_result.effect);
-                    }
-
-                    break;
-
-                case effect_types.MAX_HP:
-                case effect_types.MAX_PP:
-                case effect_types.ATTACK:
-                case effect_types.DEFENSE:
-                case effect_types.AGILITY:
-                case effect_types.LUCK:
-                case effect_types.POWER:
-                case effect_types.RESIST:
-                    effect_result = target_instance.add_effect(effect_obj, ability, false);
-                    target_instance.update_all();
-                    const buff_changes = effect_result.effect.change;
-                    if (effect_obj.remove_buff) {
-                        this.on_going_effects = this.on_going_effects.filter(
-                            effect => !effect_result.changes.removed_effects.includes(effect)
-                        );
-                        if (effect_result.effect.show_msg) {
-                            return_obj.log_messages.push({msg: `${target_instance.name}'s strength return to normal!`});
-                        }
-                        break;
-                    } else {
-                        this.on_going_effects.push(effect_result.effect);
-                        if (buff_changes.after !== buff_changes.before) {
-                            target_instance.set_effect_turns_count(
-                                effect_result.effect,
-                                effect_result.effect.turns_quantity,
-                                false
-                            );
-                            target_instance.update_all_buff_turn_count(
-                                effect_result.effect.type,
-                                effect_result.effect.turn_count
-                            );
-                        }
-
-                        if (effect_result.effect.show_msg) {
-                            const diff = buff_changes.after - buff_changes.before;
-                            const text = diff >= 0 ? "rises" : "drops";
-                            let element_info = "";
-
-                            if ([effect_types.POWER, effect_types.RESIST].includes(effect_obj.type)) {
-                                element_info = element_names[effect_result.effect.element] + " ";
-                            }
-
-                            return_obj.log_messages.push({
-                                msg: `${target_instance.name}'s ${element_info}${
-                                    effect_names[effect_obj.type]
-                                } ${text} by ${Math.abs(diff)}!`,
-                                update_chars_info: true,
-                            });
-                        }
-                        break;
-                    }
-
-                case effect_types.PARALYZE:
-                    target_instance.add_effect(effect_obj, ability, true);
-                    if (target_instance.paralyzed_by_effect) {
-                        return_obj.log_messages.push({msg: `${target_instance.name} has become unable to move!`});
-                    } else {
-                        return_obj.log_messages.push({msg: `But it has no effect on ${target_instance.name}!`});
-                        return_obj.had_no_effect = true;
-                    }
-                    break;
-
-                case effect_types.TURNS:
-                    return_obj.log_messages.push({msg: `${target_instance.name} readies for action!`});
-
-                    this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
-                    target_instance.set_effect_turns_count(effect_obj, effect_obj.turns_quantity, false);
-                    break;
-
-                case effect_types.DAMAGE_MODIFIER:
-                    if (effect_obj.custom_msg) {
-                        const parsed_msg = Effect.parse_effect_custom_msg(
+            default:
+                this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
+                if (effect_obj.type !== effect_types.DAMAGE_MODIFIER || !effect_obj.custom_msg) return [];
+                return [
+                    {
+                        msg: Effect.parse_effect_custom_msg(
                             effect_obj.custom_msg,
                             target_instance.name,
                             action.caster.name
-                        );
-                        return_obj.log_messages.push({msg: parsed_msg});
-                    }
-
-                    this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
-                    break;
-
-                case effect_types.COUNTER_STRIKE:
-                    this.data.logger.log_message('"counter_strike" effect is not available yet.');
-                    break;
-
-                default:
-                    this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
-            }
+                        ),
+                    },
+                ];
         }
-        return return_obj;
     }
 
-    async battle_phase_round_end() {
-        for (let i = 0; i < this.round_end_effects.length; ++i) {
-            const effect_info = this.round_end_effects[i];
-            await this.apply_effects(effect_info.action, effect_info.ability, effect_info.effect);
-        }
-        this.round_end_effects = [];
+    /** Takes the boosts of some stats away from a target. */
+    remove_buffs(target: Enemy | MainChar, effects: EffectData[]): StageMessage {
+        effects.forEach(effect_obj => {
+            const removed_effects = Effect.remove_buffs_from_player(effect_obj, target);
+            this.on_going_effects = _.difference(this.on_going_effects, removed_effects);
+        });
+        return {
+            msg: effects.some(effect => effect.show_msg !== false)
+                ? `${target.name}'s strength returns to normal!`
+                : "",
+            update_chars_info: true,
+        };
+    }
 
-        const effects_to_remove: number[] = [];
-        const effect_groups: {[char_key_name: string]: {[effect_turn_key: string]: Effect}} = {};
+    /** Removes effects of the battle from their owners. */
+    stop_effects(effects: Effect[]) {
+        effects.forEach(effect => effect.char.remove_effect(effect));
+        this.on_going_effects = _.difference(this.on_going_effects, effects);
+        _.uniq(effects.map(effect => effect.char)).forEach(char => char.update_all());
+    }
 
-        for (let i = 0; i < this.on_going_effects.length; ++i) {
-            const effect = this.on_going_effects[i];
-            if (
-                effect.char.is_downed() ||
-                (effect.char.fighter_type === fighter_types.ENEMY && (effect.char as Enemy).fled)
-            ) {
-                //clear this effect if the owner char is downed or fled (in case of enemies)
-                effect.char.remove_effect(effect);
-                effect.char.update_all();
-                effects_to_remove.push(i);
-                continue;
-            }
-            let avoid_msg = false;
-            if (effect.turn_count !== -1) {
-                //deal with effects that depends on turn counting
-                if (effect.char.get_effect_turns_count(effect) !== null) {
-                    if (
-                        !(effect.char.key_name in effect_groups) ||
-                        !(effect.char.get_effect_turns_key(effect) in effect_groups[effect.char.key_name])
-                    ) {
-                        effect.char.set_effect_turns_count(effect);
-                    }
+    /** Takes a turn from the effects of each fighter, and tells which ones ended. */
+    async count_down_effects() {
+        for (const {instance: fighter} of [...this.allies_info, ...this.enemies_info]) {
+            if (fighter.is_downed() || (fighter as Enemy).fled) continue;
 
-                    effect.turn_count = effect.char.get_effect_turns_count(effect);
-                    if (!effect_groups[effect.char.key_name]) {
-                        effect_groups[effect.char.key_name] = {
-                            [effect.char.get_effect_turns_key(effect)]: effect,
-                        };
-                    } else {
-                        effect_groups[effect.char.key_name][effect.char.get_effect_turns_key(effect)] = effect;
-                    }
-                    avoid_msg = true;
-                } else {
-                    --effect.turn_count;
+            const fighter_effects = this.on_going_effects.filter(effect => {
+                return effect.char === fighter && effect.turns_quantity !== -1;
+            });
+            //the effects with the same key end together
+            const effect_groups = _.groupBy(fighter_effects, effect => {
+                return fighter.get_effect_turns_key(effect) ?? fighter_effects.indexOf(effect);
+            });
+            for (const effects of Object.values(effect_groups)) {
+                if (!this.count_down(fighter, effects)) continue;
+
+                if (effects[0].status_key_name === temporary_status.DEATH_CURSE) {
+                    await this.fulfill_death_curse(fighter);
+                    break;
                 }
-
-                let early_ailment_recover = false;
-                if (
-                    effect.type === effect_types.TEMPORARY_STATUS &&
-                    [
-                        temporary_status.DELUSION,
-                        temporary_status.SEAL,
-                        temporary_status.SLEEP,
-                        temporary_status.STUN,
-                    ].includes(effect.status_key_name as temporary_status)
-                ) {
-                    early_ailment_recover = BattleFormulas.ailment_recovery(
-                        effect.char,
-                        effect.turn_count,
-                        ailment_recovery_base_chances[effect.status_key_name]
-                    );
-                    //TODO: also do it for debuffs
+                this.stop_effects(effects);
+                if (effects[0].status_key_name === temporary_status.STUN) {
+                    this.update_pose(fighter);
                 }
-
-                if (effect.turn_count === 0 || early_ailment_recover) {
-                    effect.char.remove_effect(effect);
-                    effect.char.update_all();
-                    if (
-                        effect.type === effect_types.TEMPORARY_STATUS &&
-                        effect.status_key_name === temporary_status.STUN
-                    ) {
-                        let player_sprite: PlayerSprite;
-                        if (effect.char.fighter_type === fighter_types.ALLY) {
-                            player_sprite = this.allies_info.find(
-                                info => effect.char.key_name === info.instance.key_name
-                            ).sprite;
-                        } else {
-                            player_sprite = this.enemies_info.find(
-                                info => effect.char.key_name === info.instance.key_name
-                            ).sprite;
-                        }
-                        player_sprite.set_action(battle_actions.IDLE);
-                    }
-                    effects_to_remove.push(i);
-                    if (!avoid_msg) {
-                        this.battle_log.add_recover_effect(effect);
-                        await this.wait_for_key();
-                    }
-                }
-            }
-        }
-        for (let char_key_name in effect_groups) {
-            for (let effect_turn_key in effect_groups[char_key_name]) {
-                const effect = effect_groups[char_key_name][effect_turn_key];
-                if (effect.turn_count === 0) {
-                    this.battle_log.add_recover_effect(effect);
+                const msg = this.battle_log.get_recover_message(effects[0]);
+                if (msg) {
+                    await this.battle_log.add(msg);
                     await this.wait_for_key();
                 }
             }
         }
+    }
 
-        this.on_going_effects = this.on_going_effects.filter((effect, index) => {
-            return !effects_to_remove.includes(index);
-        });
+    /**
+     * Takes a turn from effects that share them.
+     * @returns whether they ended. Ailments and drops of stats can end before their time.
+     */
+    count_down(fighter: Enemy | MainChar, effects: Effect[]) {
+        const [effect] = effects;
+        const has_own_turns = fighter.get_effect_turns_key(effect) === null;
+        const remaining_turns = has_own_turns ? --effect.turn_count : fighter.set_effect_turns_count(effect);
+        if (remaining_turns <= 0) return true;
+
+        const is_drop = _.sumBy(effects, effect => effect.change.after - effect.change.before) < 0;
+        const early_end_chance =
+            effect.type === effect_types.TEMPORARY_STATUS
+                ? ailment_recovery_base_chances[effect.status_key_name]
+                : is_drop && debuff_recovery_base_chances[effect.type];
+        return early_end_chance ? BattleFormulas.early_end(fighter, remaining_turns, early_end_chance) : false;
+    }
+
+    async battle_phase_round_end() {
+        for (const {action, ability, effect} of this.round_end_effects) {
+            await this.show_on_stage(this.apply_effects(action, ability, [effect]).messages);
+        }
+        this.round_end_effects = [];
+
+        await this.count_down_effects();
 
         for (let i = 0; i < Battle.MAX_CHARS_IN_BATTLE; ++i) {
             //deal with djinn that are with recovery status
@@ -1661,15 +1624,22 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         }
     }
 
+    /** Removes from everyone what only lasts until the end of the battle. */
+    clear_effects() {
+        [...this.allies_info, ...this.enemies_info].forEach(({instance: fighter}) => {
+            fighter.effects
+                .filter(effect => effect.effect_owner_instance instanceof Ability)
+                .filter(effect => effect.type !== effect_types.PERMANENT_STATUS)
+                .forEach(effect => fighter.remove_effect(effect));
+            fighter.temporary_status.forEach(status => fighter.remove_temporary_status(status));
+            fighter.paralyzed_by_effect = false;
+            fighter.update_all();
+        });
+        this.on_going_effects = [];
+    }
+
     async battle_phase_flee() {
-        for (let i = 0; i < this.on_going_effects.length; ++i) {
-            //remove all effects acquired in battle
-            const effect = this.on_going_effects[i];
-            if (effect.type !== effect_types.PERMANENT_STATUS) {
-                effect.char.remove_effect(effect);
-                effect.char.update_all();
-            }
-        }
+        this.clear_effects();
         this.party_fled = true;
         this.unset_battle();
     }
@@ -1683,14 +1653,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         this.battle_stage.set_bg_default_position();
         await Promise.all([this.battle_stage.reset_chars_position(), this.battle_stage.set_stage_default_position()]);
 
-        for (let i = 0; i < this.on_going_effects.length; ++i) {
-            //remove all effects acquired in battle
-            const effect = this.on_going_effects[i];
-            if (effect.type !== effect_types.PERMANENT_STATUS) {
-                effect.char.remove_effect(effect);
-                effect.char.update_all();
-            }
-        }
+        this.clear_effects();
 
         if (this.allies_defeated) {
             this.data.audio.stop_bgm();
@@ -1732,6 +1695,12 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                         const gained_abilities = _.difference(change.after.abilities, change.before.abilities);
                         for (let j = 0; j < gained_abilities.length; ++j) {
                             const ability = this.data.info.abilities_list[gained_abilities[j]];
+                            if (!ability) {
+                                this.data.logger.log_message(
+                                    `The class '${char.class.key_name}' teaches '${gained_abilities[j]}', which is not registered.`
+                                );
+                                continue;
+                            }
                             this.battle_log.add(`Mastered the ${char.class.name}'s ${ability.name}!`);
                             await this.wait_for_key();
                         }
