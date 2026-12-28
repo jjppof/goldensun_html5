@@ -21,4 +21,4 @@ paths:
       node .claude/skills/smoke-test/smoke.js --anim <ability_key_name>
 
 - After changing `BattleAnimation.ts`, `ParticlesWrapper.ts` or a filter, play every recipe with `--all-anims`.
-- A new recipe property needs a constructor argument in `BattleAnimation.ts` and the same position in `get_animation_instance()` in `BattleAnimationManager.ts`.
+- A new recipe property needs a type in `BattleAnimationRecipe` and a constructor argument, both in `BattleAnimation.ts`, and the same position in `get_animation_instance()` in `BattleAnimationManager.ts`.

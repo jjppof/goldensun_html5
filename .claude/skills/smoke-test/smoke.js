@@ -1,4 +1,4 @@
-// Checks a change with one command: type check, formatting, JSON validity and a real boot of the game, side by side.
+// Checks a change with one command: types, formatting, JSON files and a real boot of the game, side by side.
 // Usage and examples are in SKILL.md. Nothing is written inside the repository.
 const {spawn} = require("child_process");
 const crypto = require("crypto");
@@ -11,6 +11,7 @@ const WORK = path.join(os.tmpdir(), "gshtml5-smoke");
 const SHOTS = path.join(WORK, "shots");
 const TYPE_CHECK = ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.json", "--pretty", "false"];
 const FORMAT_CHECK = ["node_modules/prettier/bin-prettier.js", "--check", "base/**/*.ts"];
+const DBS_CHECK = path.join(__dirname, "check_dbs.js");
 const BOOT_LIMIT = 90000;
 const ANIMATION_LIMIT = 35000;
 const PARALLEL_BOOTS = 3;
@@ -60,8 +61,9 @@ function list_files(dir) {
     });
 }
 
-// The type check, formatting and bundle depend only on these files, so their fingerprint identifies the result.
-function get_fingerprint() {
+// The type check, formatting and bundle depend only on these files, so their fingerprint identifies the result. The check
+// of the databases also depends on the extra files.
+function get_fingerprint(extra_files = []) {
     const settings = [
         ".editorconfig",
         ".prettierrc",
@@ -73,7 +75,7 @@ function get_fingerprint() {
     ].map(name => path.join(ROOT, name));
     const sources = ["base", "types"].flatMap(name => list_files(path.join(ROOT, name)));
     const hash = crypto.createHash("sha1");
-    for (const file of [...sources, ...settings.filter(fs.existsSync)].sort()) {
+    for (const file of [...sources, ...settings.filter(fs.existsSync), ...extra_files].sort()) {
         hash.update(path.relative(ROOT, file)).update(fs.readFileSync(file));
     }
     return hash.digest("hex").slice(0, 16);
@@ -303,13 +305,16 @@ async function main() {
     fs.mkdirSync(SHOTS, {recursive: true});
     remove_old_results();
     const fingerprint = get_fingerprint();
+    const databases = [...list_files(path.join(ROOT, "assets/dbs")), path.join(ROOT, "assets/init.json")];
     const jobs = get_jobs(options);
 
     let all_ok = true;
     const report = result => (all_ok = print(result) && all_ok);
-    const checks = [run_node("types", TYPE_CHECK, fingerprint), run_node("format", FORMAT_CHECK, fingerprint)].map(
-        check => check.then(report)
-    );
+    const checks = [
+        run_node("types", TYPE_CHECK, fingerprint),
+        run_node("dbs", [DBS_CHECK], get_fingerprint([...databases, DBS_CHECK])),
+        run_node("format", FORMAT_CHECK, fingerprint),
+    ].map(check => check.then(report));
     report(check_json());
     const bundle = await make_bundle(fingerprint);
     report(bundle);

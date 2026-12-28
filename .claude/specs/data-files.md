@@ -8,7 +8,7 @@ The wiki documents every property. To read a page, fetch its raw text:
 
 ## Databases (`assets/dbs/`)
 
-Entries are identified by `key_name` unless noted.
+Entries are identified by `key_name` unless noted. `Databases` in `base/initializers/databases_loader.ts` leads to the type of every file, which also has the properties that the wiki lacks.
 
 | File | Links to | Wiki page |
 |---|---|---|

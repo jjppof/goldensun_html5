@@ -1,6 +1,6 @@
 ---
 name: smoke-test
-description: Checks a change by type-checking, checking formatting and booting the game headlessly. Also takes screenshots, previews battle animations and plays scripted input. Use after editing base/ or assets/, or to run or see the game.
+description: Checks a change by type-checking the code and the databases, checking formatting and booting the game headlessly. Also takes screenshots, previews battle animations and plays scripted input. Use after editing base/ or assets/, or to run or see the game.
 ---
 
 # Smoke test
@@ -50,6 +50,7 @@ return {from: start, to: data.hero.tile_x_pos};
 ## When it fails
 
 - `missing file ... on disk it is`: the letter case differs. It works on Windows but not on the demo host.
+- `assets/dbs/...:<line>: ...`: the file doesn't match its type. If the engine does support what the file has, correct the type instead: start at `Databases` in `base/initializers/databases_loader.ts`.
 - `engine log: ... [WARNING]`: usually a bad value in a JSON file.
 - `never finished`: see "Why an animation hangs" in `.claude/specs/battle-animations.md`.
 - `The game never finished loading`: the lines below it have the cause.
