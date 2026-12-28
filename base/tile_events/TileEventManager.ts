@@ -300,6 +300,7 @@ export class TileEventManager {
                     }
                     break;
                 default:
+                    //a type that has no case here never fires, even if get_event_instance is able to create it.
                     break;
             }
         }

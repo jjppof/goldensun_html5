@@ -22,6 +22,8 @@ GS-HTML5 supports both Javascript (legacy) and Typescript. We use [Webpack](http
 - I strongly recommend using [Visual Studio Code](https://code.visualstudio.com/download) to develop.
 - Install dev dependencies by running `npm install --legacy-peer-deps` in the root folder.
 - Use `npm start` to start the development server.
+- Run `node .claude/skills/smoke-test/smoke.js` to check your changes: types, formatting and whether the game still starts. It can also start any map and play any battle animation, see its [options](.claude/skills/smoke-test/SKILL.md).
+- If you use [Claude Code](https://claude.com/claude-code), it reads the project's guidelines from [CLAUDE.md](CLAUDE.md).
 - Check the [general guidelines](https://github.com/jjppof/goldensun_html5/wiki/Introduction-for-developers#some-coding-guidelines) in order to contribute.
 - Learn Phaser 2 by [examples](https://phaser.io/examples/v2) or by this [tutorial](https://phaser.io/tutorials/making-your-first-phaser-2-game). For reference, check their [API](https://photonstorm.github.io/phaser-ce/index.html).
 - Check our [API docs](https://gshtml5.org/docs/) for quick reference.

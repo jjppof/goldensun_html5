@@ -240,6 +240,9 @@ export class Snapshot {
 
     /**
      * Generates a snapshot of the current game state and opens the download box.
+     * On load, NPCs and interactable objects are matched by their index in the map. When adding a property to them here,
+     * also restore it in Map.create_npc, NPC.init_npc, Map.create_interactable_object or
+     * InteractableObjects.initial_config. Give it a default value there, because older save files won't have it.
      */
     generate_snapshot() {
         const snapshot: SnapshotData = {

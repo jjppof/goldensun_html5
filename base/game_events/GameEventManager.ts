@@ -116,6 +116,10 @@ export class GameEventManager {
         this.set_controls();
     }
 
+    /**
+     * The number of game events that are running, 0 if there's none. While it's not 0, the hero can't move and the map
+     * is not updated. So if an event never decrements events_running_count, the game freezes.
+     */
     get on_event() {
         if (this.events_running_count === 0 && !this.data.hero.force_idle_action_in_event) {
             this.data.hero.force_idle_action_in_event = true;
@@ -347,7 +351,7 @@ export class GameEventManager {
      * @param info The parsed raw properties of a game event.
      * @param event_origin The game event the originated this one.
      * @param entity_origin The entity (IO or NPC) the originated this game event.
-     * @returns The GameEvent child class instance.
+     * @returns The GameEvent child class instance or null if the event type is missing or unknown.
      */
     get_event_instance(info: any, event_origin: GameEventOrigin, entity_origin?: InteractableObjects | NPC) {
         if (!info || Object.keys(info).length === 0) {

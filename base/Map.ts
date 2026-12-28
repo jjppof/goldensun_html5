@@ -1219,6 +1219,7 @@ export class Map {
             }
             return npc;
         } catch {
+            //any exception thrown while creating the npc ends up here, not only the ones caused by an invalid JSON.
             this.data.logger.log_message(`NPC "${property_key}" is not a valid JSON or does not exist in db file.`);
             return null;
         }
@@ -1369,6 +1370,7 @@ export class Map {
                 }
             }
         } catch {
+            //any exception thrown while creating the IO ends up here, not only the ones caused by an invalid JSON.
             this.data.logger.log_message(
                 `Interactable Object "${property_key}" is not a valid JSON or does not exist in db file.`
             );

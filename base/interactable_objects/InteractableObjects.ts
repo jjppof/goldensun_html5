@@ -1588,6 +1588,12 @@ export class InteractableObjects {
         this._snapshot_info = null;
     }
 
+    /**
+     * Creates an engine storage key name for a given property. The map is not part of the name, so interactable objects
+     * with the same index in different maps get the same key.
+     * @param property_name the name of the property that this storage value relates with.
+     * @returns return the engine storage key name.
+     */
     create_engine_storage_key(property_name: string) {
         return `__engine__io__${this.map_index}__${property_name}`;
     }

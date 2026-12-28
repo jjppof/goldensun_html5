@@ -81,6 +81,15 @@ export class BattleAnimationManager {
         );
     }
 
+    /**
+     * Loads the recipe and the spritesheet of a battle animation. The names of these files come from the given key and
+     * must have the same letter case. Windows ignores differences in case, but the demo host doesn't.
+     * If there's a valid recipe in the battle animation tester editor, it's used instead of the recipe file.
+     * @param battle_anim_key the battle animation key of the ability.
+     * @param caster_battle_key the battle key of the caster.
+     * @param mirrored_animation whether the animation should be mirrored.
+     * @returns returns the animation or null if this ability has no recipe.
+     */
     async load_animation(battle_anim_key, caster_battle_key, mirrored_animation) {
         let editor_recipe: any = this.data.debug?.battle_anim_editor?.getValue();
         if (editor_recipe) {

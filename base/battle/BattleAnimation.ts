@@ -874,6 +874,11 @@ export class BattleAnimation {
         this.unmount_animation(finish_callback);
     }
 
+    /**
+     * Destroys what this animation created as soon as all promises are resolved. If one of them never resolves, the
+     * battle waits forever. Promises that are added after this function is called are not awaited.
+     * @param finish_callback the callback to be called when the animation is finished.
+     */
     unmount_animation(finish_callback) {
         Promise.all(this.promises).then(() => {
             if (this.destroy_sprites) {

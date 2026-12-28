@@ -385,6 +385,7 @@ export class GoldenSun {
         }
 
         //configs map layers: creates sprites, interactable objects and npcs, lists events and sets the map layers
+        //this.hero and this.collision are still null while this first map is being mounted
         const map_key_name = snapshot?.map_data.key_name ?? this.dbs.init_db.map_key_name;
         const map = this.info.maps_list[map_key_name];
         const initial_collision_layer = snapshot?.map_data.collision_layer ?? this.dbs.init_db.collision_layer;
