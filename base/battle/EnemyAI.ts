@@ -1,6 +1,6 @@
 // Enemy target rolling: http://forum.goldensunhacking.net/index.php?topic=2793.0
 
-import {ability_types, ability_target_types, ability_ranges, Ability} from "../Ability";
+import {ability_types, ability_target_types, ability_ranges, ability_categories, Ability} from "../Ability";
 import * as _ from "lodash";
 import {weighted_random_pick} from "../utils";
 import {Enemy} from "../Enemy";
@@ -20,9 +20,32 @@ enum abilities_options {
 
 const HEALING_THRESHOLD = 0.25;
 
+/** Ailments that enemies cure, from the most to the least serious one. */
+const AILMENTS_BY_SERIOUSNESS: (permanent_status | temporary_status)[] = [
+    temporary_status.SLEEP,
+    temporary_status.STUN,
+    temporary_status.DEATH_CURSE,
+    permanent_status.VENOM,
+    permanent_status.POISON,
+    permanent_status.HAUNT,
+    temporary_status.SEAL,
+    temporary_status.DELUSION,
+];
+
 type PlayerInfo = {
     battle_key: string;
     instance: Enemy | MainChar;
+};
+
+type CasterAbility = {
+    key_name: string;
+    use_weight: number;
+    item_obj: ItemSlot;
+};
+
+type AilmentCure = {
+    target_index: number;
+    abilities: CasterAbility[];
 };
 
 export class EnemyAI {
@@ -71,43 +94,14 @@ export class EnemyAI {
             ally => ally.instance.current_hp < ally.instance.max_hp * HEALING_THRESHOLD
         );
 
-        const ailments_that_can_be_healed: (permanent_status | temporary_status)[] = all_abilities.flatMap(ability => {
-            const ability_obj = data.info.abilities_list[ability.key_name];
-            if (ability_obj.type === ability_types.EFFECT_ONLY) {
-                for (let effect of ability_obj.effects) {
-                    if (
-                        effect.type === effect_types.TEMPORARY_STATUS ||
-                        effect.type === effect_types.PERMANENT_STATUS
-                    ) {
-                        if (effect.status_key_name === permanent_status.DOWNED) {
-                            //enemy revive is not supported curently
-                            continue;
-                        }
-                        if (!effect.add_status) {
-                            return [effect.status_key_name];
-                        }
-                    }
-                }
-            }
-            return [];
-        });
-        const can_recover_ailment = Boolean(ailments_that_can_be_healed.length);
-        const ally_has_ailment = allies.some(ally => {
-            for (let status of ailments_that_can_be_healed) {
-                return (
-                    ally.instance.has_permanent_status(status as permanent_status) ||
-                    ally.instance.has_temporary_status(status as temporary_status)
-                );
-            }
-            return false;
-        });
+        const ailment_cure = EnemyAI.find_ailment_cure(data, caster, allies, all_abilities);
 
         const what_to_do = weighted_random_pick(
             [abilities_options.RANDOM_ABILITY, abilities_options.RECOVER_HP, abilities_options.RECOVER_AILMENT],
             [
                 (caster.instance as Enemy).weight_pick_random_ability,
                 can_recover_hp && healing_is_needed ? (caster.instance as Enemy).weight_recover_hp : 0.0,
-                can_recover_ailment && ally_has_ailment ? (caster.instance as Enemy).weight_recover_ailment : 0.0,
+                ailment_cure ? (caster.instance as Enemy).weight_recover_ailment : 0.0,
             ]
         );
 
@@ -116,13 +110,7 @@ export class EnemyAI {
         } else if (what_to_do === abilities_options.RECOVER_HP) {
             return EnemyAI.pick_hp_recover_ability(data, caster, allies, all_abilities);
         } else {
-            return EnemyAI.pick_ailment_recover_ability(
-                data,
-                caster,
-                allies,
-                all_abilities,
-                ailments_that_can_be_healed
-            );
+            return EnemyAI.pick_ailment_recover_ability(data, caster, allies, ailment_cure);
         }
     }
 
@@ -301,56 +289,79 @@ export class EnemyAI {
         };
     }
 
+    /**
+     * Finds the ally with the most serious ailment that the caster can cure, and the abilities that cure it.
+     * Returns null if there's nothing to cure.
+     */
+    static find_ailment_cure(
+        data: GoldenSun,
+        caster: PlayerInfo,
+        allies: PlayerInfo[],
+        all_abilities: CasterAbility[]
+    ): AilmentCure {
+        for (let ailment of AILMENTS_BY_SERIOUSNESS) {
+            const curing_abilities = all_abilities.filter(ability => {
+                const ability_obj = data.info.abilities_list[ability.key_name];
+                return (
+                    ability_obj.type === ability_types.EFFECT_ONLY &&
+                    ability_obj.effects.some(
+                        effect =>
+                            (effect.type === effect_types.TEMPORARY_STATUS ||
+                                effect.type === effect_types.PERMANENT_STATUS) &&
+                            !effect.add_status &&
+                            effect.status_key_name === ailment
+                    )
+                );
+            });
+            if (!curing_abilities.length) continue;
+
+            for (let target_index = 0; target_index < allies.length; ++target_index) {
+                const ally = allies[target_index];
+                if (!EnemyAI.is_harmed_by(data, ally.instance as Enemy, ailment)) continue;
+                const abilities = curing_abilities.filter(
+                    ability =>
+                        data.info.abilities_list[ability.key_name].battle_target !== ability_target_types.USER ||
+                        ally.battle_key === caster.battle_key
+                );
+                if (abilities.length) {
+                    return {target_index: target_index, abilities: abilities};
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whether this ally has this ailment and it really gets in its way. */
+    static is_harmed_by(data: GoldenSun, ally: Enemy, ailment: permanent_status | temporary_status) {
+        if (ally.has_permanent_status(permanent_status.DOWNED) || ally.fled) {
+            return false;
+        }
+        const has_ailment =
+            ally.has_permanent_status(ailment as permanent_status) ||
+            ally.has_temporary_status(ailment as temporary_status);
+        if (!has_ailment) {
+            return false;
+        }
+        const ally_abilities = ally.abilities.map(ability => data.info.abilities_list[ability.key_name]);
+        if (ailment === temporary_status.SEAL) {
+            return ally_abilities.some(ability => ability.ability_category === ability_categories.PSYNERGY);
+        } else if (ailment === temporary_status.DELUSION) {
+            return ally_abilities.some(ability => ability.can_be_evaded);
+        }
+        return true;
+    }
+
     static pick_ailment_recover_ability(
         data: GoldenSun,
         caster: PlayerInfo,
         allies: PlayerInfo[],
-        all_abilities: {
-            key_name: string;
-            use_weight: number;
-            item_obj: ItemSlot;
-        }[],
-        ailments_that_can_be_healed: (permanent_status | temporary_status)[]
+        ailment_cure: AilmentCure
     ) {
-        const main_target_index = allies.findIndex(ally => {
-            if (ally.instance.has_permanent_status(permanent_status.DOWNED)) {
-                return false;
-            }
-            for (let status of ailments_that_can_be_healed) {
-                return (
-                    ally.instance.has_permanent_status(status as permanent_status) ||
-                    ally.instance.has_temporary_status(status as temporary_status)
-                );
-            }
-            return false;
-        });
-
-        let ailment_to_be_healed = ailments_that_can_be_healed.find(ailment =>
-            allies[main_target_index].instance.has_permanent_status(ailment as permanent_status)
-        );
-        if (!ailment_to_be_healed) {
-            ailment_to_be_healed = ailments_that_can_be_healed.find(ailment =>
-                allies[main_target_index].instance.has_temporary_status(ailment as temporary_status)
-            );
-        }
-
-        const available_abilities = all_abilities.filter(ability => {
-            const ability_obj = data.info.abilities_list[ability.key_name];
-            for (let effect of ability_obj.effects) {
-                if (effect.type === effect_types.TEMPORARY_STATUS || effect.type === effect_types.PERMANENT_STATUS) {
-                    if (!effect.add_status && effect.status_key_name === ailment_to_be_healed) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        });
-
-        const abilities_weights = available_abilities.map(ability => ability.use_weight);
-        const chosen_ability = weighted_random_pick(available_abilities, abilities_weights);
+        const abilities_weights = ailment_cure.abilities.map(ability => ability.use_weight);
+        const chosen_ability = weighted_random_pick(ailment_cure.abilities, abilities_weights);
         const ability_obj = data.info.abilities_list[chosen_ability.key_name];
 
-        const targets = EnemyAI.get_targets(ability_obj, main_target_index, allies);
+        const targets = EnemyAI.get_targets(ability_obj, ailment_cure.target_index, allies);
 
         return {
             key_name: chosen_ability.key_name,
