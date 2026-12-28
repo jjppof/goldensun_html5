@@ -1065,12 +1065,13 @@ export class NPC extends ControllableChar {
     }
 
     /**
-     * Creates an unique engine storage key name for a given property.
+     * Creates an unique engine storage key name for a given property. The map key name is part of the name, so NPCs with
+     * the same index in different maps get different keys.
      * @param property_name the name of the property that this storage value relates with.
      * @returns return the engine storage key name.
      */
     create_engine_storage_key(property_name: string) {
-        return `__engine__npc__${this.map_index}__${property_name}`;
+        return `__engine__npc__${this.data.map.key_name}__${this.map_index}__${property_name}`;
     }
 
     /**

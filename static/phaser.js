@@ -72434,7 +72434,7 @@ Phaser.Animation.prototype = {
         }
         else if (Array.isArray(frameRate))
         {
-            this.delay = 1000 / this.frameRate[this._frameIndex];
+            this.delay = 1000 / frameRate[this._frameIndex];
             this.frameRate = frameRate;
         }
 
