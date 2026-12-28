@@ -21,6 +21,7 @@ It checks types, formatting and JSON, boots the game without a window, fails on 
 ## Sessions
 
 - If you are going to change files, first claim the next number by creating `.claude/sessions/session_<number>.md`. Before closing, log in it what you did, concisely. Read earlier logs only when you need to know what a past session did.
+- `.claude/todos.md` lists what is worth fixing or developing. Add what you find and remove what is done or dropped. It has only open items, never history.
 - Always give scoped or easy tasks to subagents on the latest Sonnet or Haiku model, to save tokens.
 - Before closing, commit and push all work. The owner (`jjppof`) can commit directly to `master`. For anyone else, use a branch. The pre-commit hook prints every source file, so add `2>&1 | tail -3` to the commit command.
 - Before closing, stop every process and subagent you started, unless the user allows it to keep running.
