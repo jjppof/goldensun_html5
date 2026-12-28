@@ -1,38 +1,60 @@
 //reference: http://forum.goldensunhacking.net/index.php?topic=475.msg11653#msg11653
 
-import {elements, ordered_elements} from "./utils";
+import {BasicElement, ElementalValues, elements, ordered_elements} from "./utils";
 import * as _ from "lodash";
 import {GameInfo} from "./initializers/initialize_info";
 import {elemental_stats, main_stats, permanent_status, Player, temporary_status} from "./Player";
+
+/** The class type for each pair of main and secondary elements. */
+export type ClassTable = {[main_element in BasicElement]: ElementalValues};
+
+/** An entry of the "classes" section of classes_db.json. */
+export type ClassData = {
+    key_name: string;
+    name: string;
+    required_level: ElementalValues;
+    hp_boost: number;
+    pp_boost: number;
+    atk_boost: number;
+    def_boost: number;
+    agi_boost: number;
+    luk_boost: number;
+    ability_level_pairs: {
+        ability: string;
+        level: number;
+    }[];
+    class_type: number;
+    vulnerabilities?: Vulnerability[];
+};
+
+/** How prone a class or an enemy is to a status. */
+export type Vulnerability = {
+    chance: number;
+    status_key_name: permanent_status | temporary_status;
+};
 
 export class Classes {
     public key_name: string;
     public name: string;
     public required_level: {[element in elements]?: number};
     public boost_stats: {[main_stat in main_stats]?: number};
-    public ability_level_pairs: {
-        ability: string;
-        level: number;
-    }[];
+    public ability_level_pairs: ClassData["ability_level_pairs"];
     public class_type: number;
-    public vulnerabilities: {
-        chance: number;
-        status_key_name: permanent_status | temporary_status;
-    }[];
+    public vulnerabilities: Vulnerability[];
 
     constructor(
-        key_name,
-        name,
-        required_level,
-        hp_boost,
-        pp_boost,
-        atk_boost,
-        def_boost,
-        agi_boost,
-        luk_boost,
-        ability_level_pairs,
-        class_type,
-        vulnerabilities
+        key_name: string,
+        name: string,
+        required_level: ElementalValues,
+        hp_boost: number,
+        pp_boost: number,
+        atk_boost: number,
+        def_boost: number,
+        agi_boost: number,
+        luk_boost: number,
+        ability_level_pairs: ClassData["ability_level_pairs"],
+        class_type: number,
+        vulnerabilities: Vulnerability[]
     ) {
         this.key_name = key_name;
         this.name = name;
@@ -51,7 +73,7 @@ export class Classes {
 
     static choose_right_class(
         classes_list: GameInfo["classes_list"],
-        class_table,
+        class_table: ClassTable,
         element_afinity: elements,
         current_level: Player["elemental_current"][elemental_stats.LEVEL],
         granted_class_type: number,
@@ -82,7 +104,7 @@ export class Classes {
     }
 
     private static choose_class_type(
-        class_table,
+        class_table: ClassTable,
         element_afinity: elements,
         current_level: Player["elemental_current"][elemental_stats.LEVEL],
         granted_class_type: number,
@@ -99,7 +121,7 @@ export class Classes {
     }
 
     static choose_class_type_by_element_afinity(
-        class_table,
+        class_table: ClassTable,
         element_afinity: elements,
         current_level: Player["elemental_current"][elemental_stats.LEVEL],
         special_class_type: number
@@ -118,7 +140,7 @@ export class Classes {
         ];
 
         const no_secondary = secondary_elements.every(element => element.level === 0);
-        let secondary_afinity;
+        let secondary_afinity: elements;
         if (no_secondary) {
             secondary_afinity = element_afinity;
         } else {

@@ -1,6 +1,6 @@
 import {GoldenSun} from "../GoldenSun";
 import {elements} from "../utils";
-import {BattleAnimation} from "./BattleAnimation";
+import {BattleAnimation, BattleAnimationRecipe} from "./BattleAnimation";
 import {BattleStage} from "./BattleStage";
 import {PlayerSprite} from "./PlayerSprite";
 
@@ -23,7 +23,7 @@ export class BattleAnimationManager {
     private not_available: Set<string>;
     private render_functions: Function[];
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.animations = {};
@@ -34,7 +34,7 @@ export class BattleAnimationManager {
     static get_animation_instance(
         game: Phaser.Game,
         data: GoldenSun,
-        animation_recipe: any,
+        animation_recipe: BattleAnimationRecipe,
         mirrored_animation: boolean,
         element?: elements
     ) {
@@ -91,7 +91,7 @@ export class BattleAnimationManager {
      * @param mirrored_animation whether the animation should be mirrored.
      * @returns returns the animation or null if this ability has no recipe.
      */
-    async load_animation(battle_anim_key, caster_battle_key, mirrored_animation) {
+    async load_animation(battle_anim_key: string, caster_battle_key: string, mirrored_animation: boolean) {
         let editor_recipe: any = this.data.debug?.battle_anim_editor?.getValue();
         if (editor_recipe) {
             try {
@@ -117,7 +117,9 @@ export class BattleAnimationManager {
         this.game.load.onLoadComplete.addOnce(load_complete_promise_resolve);
         this.game.load.start();
         await load_complete_promise;
-        const animation_recipe = editor_recipe ? editor_recipe : this.game.cache.getJSON(recipe_key);
+        const animation_recipe: BattleAnimationRecipe = editor_recipe
+            ? editor_recipe
+            : this.game.cache.getJSON(recipe_key);
         if (animation_recipe) {
             const key = `${battle_anim_key}/${caster_battle_key}`;
             const animation = BattleAnimationManager.get_animation_instance(
@@ -135,14 +137,14 @@ export class BattleAnimationManager {
         }
     }
 
-    animation_available(battle_anim_key, caster_battle_key) {
+    animation_available(battle_anim_key: string, caster_battle_key: string) {
         const key = `${battle_anim_key}/${caster_battle_key}`;
         if (key in this.animations) return animation_availability.AVAILABLE;
         else if (battle_anim_key === "no_animation") return animation_availability.NO_ANIMATION;
         else return animation_availability.NOT_AVAILABLE;
     }
 
-    get_animation(battle_anim_key, caster_battle_key) {
+    get_animation(battle_anim_key: string, caster_battle_key: string) {
         const key = `${battle_anim_key}/${caster_battle_key}`;
         if (key in this.animations) return this.animations[key][this.animations[key].length - 1];
         return null;

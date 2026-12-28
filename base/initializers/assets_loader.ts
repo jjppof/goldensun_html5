@@ -1,4 +1,4 @@
-function load_buttons(game) {
+function load_buttons(game: Phaser.Game) {
     game.load.atlasJSONHash("buttons", "assets/images/buttons/buttons.png", "assets/images/buttons/buttons.json");
     game.load.atlasJSONHash(
         "keyboard_buttons",
@@ -7,7 +7,7 @@ function load_buttons(game) {
     );
 }
 
-function load_db_files(game) {
+function load_db_files(game: Phaser.Game) {
     game.load.json("init_db", "assets/init.json");
     game.load.json("classes_db", "assets/dbs/classes_db.json");
     game.load.json("abilities_db", "assets/dbs/abilities_db.json");
@@ -35,7 +35,7 @@ function load_db_files(game) {
     game.load.json("custom_field_psynergies_db", "assets/dbs/custom_field_psynergies_db.json");
 }
 
-function load_misc(game) {
+function load_misc(game: Phaser.Game) {
     game.load.image("start_screen", "assets/images/misc/start_screen.png");
     game.load.image("shadow", "assets/images/misc/shadow.jpg");
     game.load.image("psynergy_aura", "assets/images/psynergies/psynergy_aura.png");
@@ -66,7 +66,7 @@ function load_misc(game) {
     game.load.atlasJSONHash("bush", "assets/images/misc/bush.png", "assets/images/misc/bush.json");
 }
 
-function load_assets(game) {
+function load_assets(game: Phaser.Game) {
     game.load.atlasJSONHash(
         "battle_backgrounds",
         "assets/images/battle_backgrounds/battle_backgrounds.png",
@@ -80,7 +80,7 @@ function load_assets(game) {
     );
 }
 
-function load_fonts(game) {
+function load_fonts(game: Phaser.Game) {
     game.load.bitmapFont("gs-bmp-font", "assets/font/golden-sun.png", "assets/font/golden-sun.fnt");
     game.load.bitmapFont(
         "gs-italic-bmp-font",
@@ -91,7 +91,7 @@ function load_fonts(game) {
     game.load.bitmapFont("gs-shop-bmp-font", "assets/font/gs-shop-font.png", "assets/font/gs-shop-font.fnt");
 }
 
-function load_filters(game) {
+function load_filters(game: Phaser.Game) {
     game.load.script("colorize", "assets/filters/colorize.js");
     game.load.script("levels", "assets/filters/levels.js");
     game.load.script("color_blend", "assets/filters/color_blend.js");
@@ -108,11 +108,11 @@ function load_filters(game) {
     game.load.script("pixel_shift", "assets/filters/pixel_shift.js");
 }
 
-function load_plugins(game) {
+function load_plugins(game: Phaser.Game) {
     game.load.script("particlestorm", "assets/plugins/particle-storm.js");
 }
 
-export function load_all(game) {
+export function load_all(game: Phaser.Game) {
     load_db_files(game);
     load_misc(game);
     load_assets(game);

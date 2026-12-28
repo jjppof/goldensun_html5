@@ -1,13 +1,14 @@
 import {Classes} from "../Classes";
 import {GoldenSun} from "../GoldenSun";
-import {MainChar} from "../MainChar";
+import {MainChar, MainCharData} from "../MainChar";
 import {main_stats} from "../Player";
 import {SpriteBase} from "../SpriteBase";
 import {base_actions} from "../utils";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
 
-export function initialize_classes(data: GoldenSun, classes_db: any) {
-    let classes_list = {};
+export function initialize_classes(data: GoldenSun, classes_db: Databases["classes_db"]) {
+    let classes_list: GameInfo["classes_list"] = {};
     for (let i = 0; i < classes_db.classes.length; ++i) {
         const class_data = classes_db.classes[i];
         if (class_data.key_name) {
@@ -35,9 +36,9 @@ export function initialize_classes(data: GoldenSun, classes_db: any) {
 export function initialize_main_chars(
     game: Phaser.Game,
     data: GoldenSun,
-    main_chars_db,
-    classes_db,
-    npc_db,
+    main_chars_db: MainCharData[],
+    classes_db: Databases["classes_db"],
+    npc_db: Databases["npc_db"],
     load_promise_resolve: () => void
 ) {
     const snapshot = data.snapshot_manager.snapshot;

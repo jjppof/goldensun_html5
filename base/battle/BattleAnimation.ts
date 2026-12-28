@@ -83,6 +83,7 @@ export enum battle_positions {
     BEHIND = "behind",
 }
 
+/** A short way to write a list of numbers: the first is starting_value and each next one adds cumulator. */
 type CompactValuesSpecifier = {
     starting_value: number;
     cumulator: number;
@@ -90,68 +91,189 @@ type CompactValuesSpecifier = {
     amount?: number | target_types;
 };
 
-type DefaultAttr = {
-    start_delay: number | number[] | CompactValuesSpecifier;
-    to: to_misc_values | target_types | number | number[] | CompactValuesSpecifier;
-    to_expression: string;
-    is_absolute: boolean;
-    tween: string;
-    duration: number;
-    sprite_index?: string | number | number[];
-    affect_only_shadow?: boolean;
-    dont_affect_shadow?: boolean;
+/** The properties that all sequences that affect sprites have in common. */
+type CommonAttr = {
+    start_delay?: number | number[] | CompactValuesSpecifier;
+    sprite_index?: target_types | number | (target_types | number)[] | CompactValuesSpecifier;
+    /** Used instead of sprite_index to refer to the sprites that were created for each target. */
     per_target_key?: string;
-    yoyo?: boolean;
-    shift?: number | number[] | CompactValuesSpecifier;
-    shift_direction?: ("in_center" | "out_center") | ("in_center" | "out_center")[];
-    direction?: string;
-    remove?: boolean;
     ignore_if_dodge?: boolean;
     ignore_if_no_effect?: boolean;
+};
+
+type AngleDirection = "clockwise" | "counter_clockwise" | "closest";
+
+type ShiftDirection = "in_center" | "out_center";
+
+type DefaultAttr = CommonAttr & {
+    to: DefaultAttrTarget | DefaultAttrTarget[] | CompactValuesSpecifier;
+    to_expression?: string;
+    is_absolute?: boolean;
+    tween?: string;
+    duration?: number | number[];
+    affect_only_shadow?: boolean;
+    dont_affect_shadow?: boolean;
+    yoyo?: boolean;
+    shift?: number | number[] | CompactValuesSpecifier;
+    shift_direction?: ShiftDirection | ShiftDirection[];
+    direction?: AngleDirection;
+    remove?: boolean;
     round_final_value?: boolean;
 };
 
-type MiscAttr = {
+type DefaultAttrTarget = number | target_types | to_misc_values.RESET;
+
+type StageAngleAttr = {
+    start_delay?: number;
+    to: number | to_misc_values.DEFAULT | to_misc_values.CAST_POSITION;
+    is_absolute?: boolean;
+    tween?: string;
+    duration?: number;
+    direction?: AngleDirection;
+};
+
+type MiscAttr = CommonAttr & {
     type: "trail_toggle";
-    start_delay: number | number[] | CompactValuesSpecifier;
-    sprite_index?: string | number | number[];
-    per_target_key?: string;
-    ignore_if_dodge?: boolean;
-    ignore_if_no_effect?: boolean;
-    value: any;
+    value?: boolean;
 };
 
-type ShakeAttr = {
-    start_delay: number | number[] | CompactValuesSpecifier;
-    sprite_index: string | number | number[];
-    per_target_key?: string;
-    ignore_if_dodge: boolean;
-    ignore_if_no_effect: boolean;
+type ShakeAttr = CommonAttr & {
+    interval?: number;
+    direction?: "x" | "y";
+    shake_count?: number;
+    intensity?: number;
+    random_delta?: number;
+};
+
+type BlinkAttr = CommonAttr & {
+    count: number;
     interval: number;
-    direction: "x" | "y";
-    shake_count: number;
-    intensity: number;
-    random_delta: number;
+    duration?: number;
+    color?: {
+        r?: number;
+        g?: number;
+        b?: number;
+    };
 };
 
-type GeneralFilterAttr = {
-    start_delay: number | number[] | CompactValuesSpecifier;
-    sprite_index: string | number | number[] | CompactValuesSpecifier;
-    per_target_key?: string;
-    remove: boolean;
-    ignore_if_dodge?: boolean;
-    ignore_if_no_effect?: boolean;
+/** Properties of all filter sequences. If remove is true, the specific properties of a filter aren't necessary. */
+type GeneralFilterAttr = CommonAttr & {
+    remove?: boolean;
+};
+
+type TextureDisplacementAttr = GeneralFilterAttr & {
+    duration?: number | number[];
+    repeat_texture?: boolean;
+    yoyo?: boolean;
+    tween?: string;
+    shift?: {
+        x?: number | number[];
+        y?: number | number[];
+    };
+};
+
+type TintAttr = GeneralFilterAttr & {
+    r?: number;
+    g?: number;
+    b?: number;
+};
+
+type LevelsFilterAttr = GeneralFilterAttr & {
+    min_input?: number;
+    max_input?: number;
+    gamma?: number;
     duration?: number;
 };
 
-type BlinkAttr = Omit<GeneralFilterAttr, "remove"> & {
-    count: number;
-    interval: number;
-    color: {
+type ColorizeAttr = GeneralFilterAttr & {
+    color?: number;
+    intensity?: number;
+    tween?: string;
+    duration?: number;
+};
+
+type GlowFilterAttr = GeneralFilterAttr & {
+    strength?: number;
+    r?: number;
+    g?: number;
+    b?: number;
+};
+
+type ColorBlendFilterAttr = GeneralFilterAttr & {
+    r?: number;
+    g?: number;
+    b?: number;
+    fake_blend?: boolean;
+    tween?: string;
+    duration?: number;
+};
+
+type PlayAttr = CommonAttr & {
+    animation_key: string;
+    reverse?: boolean;
+    frame_rate?: number;
+    repeat?: boolean;
+    wait?: boolean;
+    /** Starts only when the entry of play_sequence at this index has finished. */
+    wait_for_index?: number;
+    hide_on_complete?: boolean;
+};
+
+type SetFrameAttr = Omit<CommonAttr, "start_delay"> & {
+    start_delay?: number | number[];
+    frame_name: string | string[];
+};
+
+type BlendModeAttr = Omit<CommonAttr, "start_delay"> & {
+    start_delay?: number | number[];
+    mode: "screen" | "normal";
+};
+
+type SfxAttr = {
+    start_delay: number;
+    sfx_key: string;
+    position_shift?: number;
+    volume?: number;
+    ignore_if_dodge?: boolean;
+    ignore_if_no_effect?: boolean;
+};
+
+type LightingAttr = Pick<CommonAttr, "start_delay" | "ignore_if_dodge" | "ignore_if_no_effect"> & {
+    from: LightingPoint;
+    to: LightingPoint;
+    duration: number;
+    count?: number;
+    interval_time?: number | number[];
+    thickness?: {
+        base_value?: number;
+        range_delta?: number;
+    };
+    glow?: {
+        distance: number;
+        strength: number;
+        quality?: number;
         r: number;
         g: number;
         b: number;
     };
+    roughness?: number;
+    render_position?: battle_positions;
+    bring_to_top?: boolean;
+    send_to_back?: boolean;
+    trail?: boolean;
+    trail_factor?: number;
+    trail_count?: number;
+    trail_colorize?: {
+        color: number;
+        intensity: number;
+    };
+};
+
+type LightingPoint = {
+    pos: {x: number | target_types; y: number | target_types};
+    delta?: {x?: number; y?: number};
+    /** The maximum random shift from pos. */
+    range_delta?: {x?: number; y?: number};
 };
 
 enum sprite_types {
@@ -163,51 +285,99 @@ enum sprite_types {
 }
 
 type GeometryInfo = {
+    /** A hexadecimal color or "element" for the color of the ability element. */
     color: string;
-    radius: number;
-    width: number;
-    height: number;
-    thickness: number;
-    keep_core_white: boolean;
+    radius?: number;
+    width?: number;
+    height?: number;
+    thickness?: number;
+    keep_core_white?: boolean;
 };
 
 type BackgrounCopyInfo = {
     width: number;
     height: number;
-    x: number | sprite_types;
-    y: number | sprite_types;
+    x: number | target_types;
+    y: number | target_types;
 };
 
 type InitialConfig = {
-    x: number | sprite_types;
-    y: number | sprite_types;
-    alpha: number;
-    frame_name: string;
-    scale: {
-        x: number;
-        y: number;
+    x?: number | target_types;
+    y?: number | target_types;
+    alpha?: number;
+    frame_name?: string;
+    scale?: {
+        x?: number;
+        y?: number;
     };
-    anchor: {
-        x: number;
-        y: number;
+    anchor?: {
+        x?: number;
+        y?: number;
     };
-    blend_mode: "screen" | "normal";
+    blend_mode?: "screen" | "normal";
 };
 
 type SpriteKey = {
+    /** Default is "sprite". */
+    type?: sprite_types;
+    /** Only for the "sprite" type. */
+    key_name?: string;
+    /** Only for the "sprite" type. */
+    frames_number?: number;
+    per_target?: boolean;
+    per_target_key?: string;
+    position: battle_positions;
+    count?: number;
+    trails?: boolean;
+    trails_factor?: number;
+    follow_sprite?: number | target_types;
+    /** Only for the "circle", "rectangle" and "ring" types. */
+    geometry_info?: GeometryInfo;
+    /** Only for the "background_copy" type. */
+    background_copy_info?: BackgrounCopyInfo;
+    initial_config?: InitialConfig;
+};
+
+/** The recipe of a battle animation, as in the files of abilities_animations and common_abilities_animations folders. */
+export type BattleAnimationRecipe = {
     key_name: string;
-    per_target: boolean;
-    per_target_key: string;
-    position: string;
-    count: number;
-    trails: boolean;
-    trails_factor: number;
-    frames_number: number;
-    type: sprite_types;
-    follow_sprite: string | number;
-    geometry_info: GeometryInfo;
-    background_copy_info: BackgrounCopyInfo;
-    initial_config: InitialConfig;
+    /** The sprites to be created. If it's a string, the already existing sprites that it refers to are used instead. */
+    sprites?: SpriteKey[] | target_types;
+    x_sequence?: DefaultAttr[];
+    y_sequence?: DefaultAttr[];
+    x_ellipse_axis_factor_sequence?: DefaultAttr[];
+    y_ellipse_axis_factor_sequence?: DefaultAttr[];
+    center_shift_sequence?: DefaultAttr[];
+    x_scale_sequence?: DefaultAttr[];
+    y_scale_sequence?: DefaultAttr[];
+    x_anchor_sequence?: DefaultAttr[];
+    y_anchor_sequence?: DefaultAttr[];
+    alpha_sequence?: DefaultAttr[];
+    rotation_sequence?: DefaultAttr[];
+    stage_angle_sequence?: StageAngleAttr[];
+    hue_angle_sequence?: DefaultAttr[];
+    tint_sequence?: TintAttr[];
+    grayscale_sequence?: DefaultAttr[];
+    colorize_sequence?: ColorizeAttr[];
+    glow_filter_sequence?: GlowFilterAttr[];
+    play_sequence?: PlayAttr[];
+    set_frame_sequence?: SetFrameAttr[];
+    blend_mode_sequence?: BlendModeAttr[];
+    levels_filter_sequence?: LevelsFilterAttr[];
+    color_blend_filter_sequence?: ColorBlendFilterAttr[];
+    flame_filter_sequence?: GeneralFilterAttr[];
+    alpha_gray_filter_sequence?: GeneralFilterAttr[];
+    particles_sequence?: ParticlesInfo;
+    sfx_sequence?: SfxAttr[];
+    blink_sequence?: BlinkAttr[];
+    shake_sequence?: ShakeAttr[];
+    texture_displacement_sequence?: TextureDisplacementAttr[];
+    misc_sequence?: MiscAttr[];
+    lighting_sequence?: LightingAttr[];
+    /** A key of abilities_cast_db.json. */
+    cast_type?: string;
+    wait_for_cast_animation?: boolean;
+    follow_caster?: boolean;
 };
 
 export class BattleAnimation {
@@ -228,131 +398,25 @@ export class BattleAnimation {
     public y_anchor_sequence: DefaultAttr[] = [];
     public alpha_sequence: DefaultAttr[] = [];
     public rotation_sequence: DefaultAttr[] = [];
-    public stage_angle_sequence: DefaultAttr[] = [];
+    public stage_angle_sequence: StageAngleAttr[] = [];
     public hue_angle_sequence: DefaultAttr[] = [];
     public blink_sequence: BlinkAttr[] = [];
     public shake_sequence: ShakeAttr[] = [];
     public misc_sequence: MiscAttr[] = [];
-    public texture_displacement_sequence: (GeneralFilterAttr & {
-        duration: number;
-        repeat_texture: boolean;
-        yoyo: boolean;
-        tween: string;
-        shift: {
-            x?: number;
-            y?: number;
-        };
-    })[] = [];
-    public tint_sequence: (GeneralFilterAttr & {
-        r: number;
-        g: number;
-        b: number;
-    })[] = [];
+    public texture_displacement_sequence: TextureDisplacementAttr[] = [];
+    public tint_sequence: TintAttr[] = [];
     public grayscale_sequence: DefaultAttr[] = [];
-    public levels_filter_sequence: (GeneralFilterAttr & {
-        min_input: number;
-        max_input: number;
-        gamma: number;
-    })[] = [];
-    public colorize_sequence: (GeneralFilterAttr & {
-        color: number;
-        intensity: number;
-        tween: string;
-    })[] = [];
-    public glow_filter_sequence: (GeneralFilterAttr & {
-        distance: number;
-        strength: number;
-        quality: number;
-        r: number;
-        g: number;
-        b: number;
-    })[] = [];
-    public color_blend_filter_sequence: (GeneralFilterAttr & {
-        r: number;
-        g: number;
-        b: number;
-        fake_blend: boolean;
-        tween: string;
-        duration: number;
-    })[] = [];
+    public levels_filter_sequence: LevelsFilterAttr[] = [];
+    public colorize_sequence: ColorizeAttr[] = [];
+    public glow_filter_sequence: GlowFilterAttr[] = [];
+    public color_blend_filter_sequence: ColorBlendFilterAttr[] = [];
     public flame_filter_sequence: GeneralFilterAttr[] = [];
     public alpha_gray_filter_sequence: GeneralFilterAttr[] = [];
-    public play_sequence: {
-        start_delay: number | number[];
-        sprite_index: target_types | number | number[];
-        reverse: boolean;
-        frame_rate: number;
-        repeat: boolean;
-        animation_key: string;
-        wait: boolean;
-        wait_for_index: number;
-        hide_on_complete: boolean;
-        ignore_if_dodge?: boolean;
-        ignore_if_no_effect?: boolean;
-    }[] = [];
-    public set_frame_sequence: {
-        start_delay: number | number[];
-        sprite_index: target_types | number | number[];
-        frame_name: string;
-        ignore_if_dodge?: boolean;
-        ignore_if_no_effect?: boolean;
-    }[] = [];
-    public blend_mode_sequence: {
-        start_delay: number | number[];
-        sprite_index: string | number | number[];
-        mode: string;
-        ignore_if_dodge?: boolean;
-        ignore_if_no_effect?: boolean;
-    }[] = [];
-    public sfx_sequence: {
-        start_delay: number;
-        sfx_key: string;
-        position_shift: number;
-        volume: number;
-        ignore_if_dodge?: boolean;
-        ignore_if_no_effect?: boolean;
-    }[] = [];
-    public lighting_sequence: {
-        start_delay: number | number[] | CompactValuesSpecifier;
-        from: {
-            delta: {x: number; y: number};
-            pos: {x: number | target_types; y: number | target_types};
-            range_delta: {x: number; y: number};
-        };
-        to: {
-            delta: {x: number; y: number};
-            pos: {x: number | target_types; y: number | target_types};
-            range_delta: {x: number; y: number};
-        };
-        thickness: {
-            base_value: number;
-            range_delta: number;
-        };
-        glow: {
-            distance: number;
-            strength: number;
-            quality: number;
-            r: number;
-            g: number;
-            b: number;
-        };
-        roughness: number;
-        count: number;
-        interval_time: number | number[];
-        render_position: battle_positions;
-        ignore_if_dodge?: boolean;
-        ignore_if_no_effect?: boolean;
-        bring_to_top?: boolean;
-        send_to_back?: boolean;
-        trail: boolean;
-        trail_factor: number;
-        trail_count: number;
-        trail_colorize: {
-            color: number;
-            intensity: number;
-        };
-        duration: number;
-    }[] = [];
+    public play_sequence: PlayAttr[] = [];
+    public set_frame_sequence: SetFrameAttr[] = [];
+    public blend_mode_sequence: BlendModeAttr[] = [];
+    public sfx_sequence: SfxAttr[] = [];
+    public lighting_sequence: LightingAttr[] = [];
     public particles_sequence: ParticlesInfo;
     public running: boolean;
     public sprites: (Phaser.Sprite | Phaser.Graphics | Phaser.TileSprite | PlayerSprite | Phaser.Image)[];
@@ -405,46 +469,46 @@ export class BattleAnimation {
     //values in rad can have "direction" set to "clockwise", "counter_clockwise" or "closest" if "absolute" is true
     //in sprite_keys, position can be: "between", "over" or "behind"
     constructor(
-        game,
-        data,
-        key_name,
-        sprites_keys, //{key_name: string, per_target: bool, position: value}
-        x_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        y_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        x_ellipse_axis_factor_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value
-        y_ellipse_axis_factor_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value
-        center_shift_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        x_scale_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value, shift_direction: value}
-        y_scale_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value, shift_direction: value}
-        x_anchor_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        y_anchor_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        alpha_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        rotation_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, direction: value, shift: value}
-        stage_angle_sequence, //{start_delay: value, to: value, is_absolute: bool, tween: type, duration: value, direction: value}
-        hue_angle_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, direction: value, shift: value}
-        tint_sequence, //{start_delay: value, sprite_index: index, value: %rgb array}
-        grayscale_sequence, //{start_delay: value, sprite_index: index, to: value, is_absolute: bool, tween: type, yoyo: bool, duration: value, shift: value}
-        colorize_sequence,
-        glow_filter_sequence,
-        play_sequence, //{start_delay: value, sprite_index: index, reverse: bool, frame_rate: value, repeat: bool, animation_key: key, wait: bool, hide_on_complete: bool}
-        set_frame_sequence, //{start_delay: value, frame_name: string, sprite_index: index}
-        blend_mode_sequence, //{start_delay: value, mode: type, sprite_index: index}
-        levels_filter_sequence,
-        color_blend_filter_sequence,
-        flame_filter_sequence,
-        alpha_gray_filter_sequence,
-        particles_sequence,
-        sfx_sequence,
-        blink_sequence,
-        shake_sequence,
-        texture_displacement_sequence,
-        misc_sequence,
-        lighting_sequence,
-        cast_type,
-        wait_for_cast_animation,
-        follow_caster,
-        mirrored,
-        element
+        game: Phaser.Game,
+        data: GoldenSun,
+        key_name: string,
+        sprites_keys: SpriteKey[] | target_types,
+        x_sequence: DefaultAttr[],
+        y_sequence: DefaultAttr[],
+        x_ellipse_axis_factor_sequence: DefaultAttr[],
+        y_ellipse_axis_factor_sequence: DefaultAttr[],
+        center_shift_sequence: DefaultAttr[],
+        x_scale_sequence: DefaultAttr[],
+        y_scale_sequence: DefaultAttr[],
+        x_anchor_sequence: DefaultAttr[],
+        y_anchor_sequence: DefaultAttr[],
+        alpha_sequence: DefaultAttr[],
+        rotation_sequence: DefaultAttr[],
+        stage_angle_sequence: StageAngleAttr[],
+        hue_angle_sequence: DefaultAttr[],
+        tint_sequence: TintAttr[],
+        grayscale_sequence: DefaultAttr[],
+        colorize_sequence: ColorizeAttr[],
+        glow_filter_sequence: GlowFilterAttr[],
+        play_sequence: PlayAttr[],
+        set_frame_sequence: SetFrameAttr[],
+        blend_mode_sequence: BlendModeAttr[],
+        levels_filter_sequence: LevelsFilterAttr[],
+        color_blend_filter_sequence: ColorBlendFilterAttr[],
+        flame_filter_sequence: GeneralFilterAttr[],
+        alpha_gray_filter_sequence: GeneralFilterAttr[],
+        particles_sequence: ParticlesInfo,
+        sfx_sequence: SfxAttr[],
+        blink_sequence: BlinkAttr[],
+        shake_sequence: ShakeAttr[],
+        texture_displacement_sequence: TextureDisplacementAttr[],
+        misc_sequence: MiscAttr[],
+        lighting_sequence: LightingAttr[],
+        cast_type: string,
+        wait_for_cast_animation: boolean,
+        follow_caster: boolean,
+        mirrored: boolean,
+        element: elements
     ) {
         this.game = game;
         this.data = data;
@@ -603,7 +667,7 @@ export class BattleAnimation {
                     for (let k = 0; k < per_target_count; ++k) {
                         let psy_sprite: Phaser.Sprite | Phaser.Graphics;
                         const sprite_type = sprite_info.type ?? sprite_types.SPRITE;
-                        let color;
+                        let color: number;
                         const get_color = (color: string) => {
                             if (color === "element") {
                                 return element_colors_in_battle[this.element];
@@ -879,7 +943,7 @@ export class BattleAnimation {
      * battle waits forever. Promises that are added after this function is called are not awaited.
      * @param finish_callback the callback to be called when the animation is finished.
      */
-    unmount_animation(finish_callback) {
+    unmount_animation(finish_callback: () => void) {
         Promise.all(this.promises).then(() => {
             if (this.destroy_sprites) {
                 this.sprites.forEach(sprite => {
@@ -921,7 +985,7 @@ export class BattleAnimation {
     }
 
     get_sprites(
-        seq,
+        seq: Pick<DefaultAttr, "sprite_index" | "per_target_key" | "dont_affect_shadow" | "affect_only_shadow">,
         obj_propety?: string
     ): {
         [key: string]: {
@@ -957,7 +1021,7 @@ export class BattleAnimation {
                     ...this.get_expanded_values(seq.sprite_index as CompactValuesSpecifier, seq.sprite_index.amount)
                 );
             } else {
-                all_indices.push(seq.sprite_index);
+                all_indices.push(seq.sprite_index as number | target_types);
             }
             for (let index of all_indices) {
                 if (index === target_types.BACKGROUND) {
@@ -1180,7 +1244,7 @@ export class BattleAnimation {
                         this_sprite[property_to_set] = this.sprites_prev_properties[uniq_key][property_to_set];
                         to_value = BattleAnimation.get_angle_by_direction(
                             this.sprites_prev_properties[uniq_key][property_to_set],
-                            seq_to,
+                            seq_to as number,
                             seq.direction,
                             options?.rotate_in_4h_quadrant
                         );
@@ -1205,8 +1269,8 @@ export class BattleAnimation {
                     ? seq.start_delay[sprite_info.index]
                     : (seq.start_delay as number) ?? 0;
                 const duration = Array.isArray(seq.duration) ? seq.duration[sprite_info.index] : seq.duration ?? 0;
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -1293,8 +1357,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => (resolve_function = resolve));
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => (resolve_function = resolve));
                 this.promises.push(this_promise);
                 const start = async () => {
                     if (
@@ -1368,8 +1432,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -1404,8 +1468,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -1465,8 +1529,8 @@ export class BattleAnimation {
             const trail_colorize = lighting_seq.trail_colorize ?? null;
             const duration = _.clamp(lighting_seq.duration, 30, Infinity);
             for (let j = 0; j < count; ++j) {
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -1632,8 +1696,8 @@ export class BattleAnimation {
             ) {
                 continue;
             }
-            let resolve_function;
-            const this_promise = new Promise(resolve => {
+            let resolve_function: () => void;
+            const this_promise = new Promise<void>(resolve => {
                 resolve_function = resolve;
             });
             this.promises.push(this_promise);
@@ -1668,8 +1732,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -1719,8 +1783,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => (resolve_function = resolve));
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => (resolve_function = resolve));
                 this.promises.push(this_promise);
                 const start_delay = Array.isArray(filter_seq.start_delay)
                     ? filter_seq.start_delay[sprite_info.index]
@@ -1750,8 +1814,8 @@ export class BattleAnimation {
             engine_filters.LEVELS,
             async (filter_seq: BattleAnimation["levels_filter_sequence"][0], filter: Phaser.Filter.Levels) => {
                 if (filter_seq.duration && filter_seq.duration > 30) {
-                    let promise_resolve;
-                    const promise = new Promise(resolve => (promise_resolve = resolve));
+                    let promise_resolve: () => void;
+                    const promise = new Promise<void>(resolve => (promise_resolve = resolve));
                     this.data.game.add
                         .tween(filter)
                         .to(
@@ -1782,8 +1846,8 @@ export class BattleAnimation {
             async (filter_seq: BattleAnimation["color_blend_filter_sequence"][0], filter: Phaser.Filter.ColorBlend) => {
                 filter.fake_blend = filter_seq.fake_blend ?? filter.fake_blend;
                 if (filter_seq.duration && filter_seq.duration > 30) {
-                    let promise_resolve;
-                    const promise = new Promise(resolve => (promise_resolve = resolve));
+                    let promise_resolve: () => void;
+                    const promise = new Promise<void>(resolve => (promise_resolve = resolve));
                     this.data.game.add
                         .tween(filter)
                         .to(
@@ -1833,8 +1897,8 @@ export class BattleAnimation {
             engine_filters.COLORIZE,
             async (filter_seq: BattleAnimation["colorize_sequence"][0], filter: Phaser.Filter.Colorize) => {
                 if (filter_seq.duration && filter_seq.duration > 30) {
-                    let promise_resolve;
-                    const promise = new Promise(resolve => (promise_resolve = resolve));
+                    let promise_resolve: () => void;
+                    const promise = new Promise<void>(resolve => (promise_resolve = resolve));
                     this.data.game.add
                         .tween(filter)
                         .to(
@@ -1894,8 +1958,8 @@ export class BattleAnimation {
                     ? filter_seq.duration[sprite_index]
                     : filter_seq.duration ?? 0;
                 if (duration > 30) {
-                    let resolve_function;
-                    const promise = new Promise(resolve => (resolve_function = resolve));
+                    let resolve_function: () => void;
+                    const promise = new Promise<void>(resolve => (resolve_function = resolve));
                     this.game.add
                         .tween(filter)
                         .to(
@@ -1950,14 +2014,14 @@ export class BattleAnimation {
                     ? shake_seq.start_delay[sprite_info.index]
                     : (shake_seq.start_delay as number) ?? 0;
 
-                let resolve_function;
-                const this_promise = new Promise(resolve => (resolve_function = resolve));
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => (resolve_function = resolve));
                 this.promises.push(this_promise);
 
                 const apply_shake = async () => {
                     for (let i = 0; i < shake_count; ++i) {
-                        let resolve_f;
-                        const this_prom = new Promise(resolve => (resolve_f = resolve));
+                        let resolve_f: () => void;
+                        const this_prom = new Promise<void>(resolve => (resolve_f = resolve));
                         const direction = shake_seq.direction ?? "y";
                         let intensity = shake_seq.intensity ? shake_seq.intensity : 2;
                         intensity += random_delta_data[i];
@@ -2008,8 +2072,8 @@ export class BattleAnimation {
             for (let key in sprites) {
                 const sprite_info = sprites[key];
                 const sprite = sprite_info.obj as PlayerSprite | Phaser.Sprite;
-                let resolve_function;
-                const this_promise = new Promise(resolve => (resolve_function = resolve));
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => (resolve_function = resolve));
                 this.promises.push(this_promise);
                 const start_delay = Array.isArray(filter_seq.start_delay)
                     ? filter_seq.start_delay[sprite_info.index]
@@ -2020,8 +2084,8 @@ export class BattleAnimation {
 
                     let counter = filter_seq.count << 1;
                     const blink_timer = this.game.time.create(false);
-                    let timer_resolve;
-                    const timer_promise = new Promise(resolve => (timer_resolve = resolve));
+                    let timer_resolve: () => void;
+                    const timer_promise = new Promise<void>(resolve => (timer_resolve = resolve));
                     const r = filter_seq?.color?.r ?? 1.0;
                     const g = filter_seq?.color?.g ?? 1.0;
                     const b = filter_seq?.color?.b ?? 1.0;
@@ -2109,8 +2173,8 @@ export class BattleAnimation {
                                 : Phaser.Easing.Linear.None,
                             true
                         );
-                    let resolve_function;
-                    const this_promise = new Promise(resolve => {
+                    let resolve_function: () => void;
+                    const this_promise = new Promise<void>(resolve => {
                         resolve_function = resolve;
                     });
                     this.promises.push(this_promise);
@@ -2130,8 +2194,8 @@ export class BattleAnimation {
             if (start_delay < 30) {
                 set_stage_angle();
             } else {
-                let resolve_function;
-                const this_promise = new Promise(resolve => {
+                let resolve_function: () => void;
+                const this_promise = new Promise<void>(resolve => {
                     resolve_function = resolve;
                 });
                 this.promises.push(this_promise);
@@ -2252,8 +2316,13 @@ export class BattleAnimation {
     }
 
     //assuming that current angle is between 0 and 360 in rad
-    static get_angle_by_direction(incoming_current_angle, incoming_target_angle, direction, fourth_quadrant = false) {
-        let this_direction;
+    static get_angle_by_direction(
+        incoming_current_angle: number,
+        incoming_target_angle: number,
+        direction: AngleDirection,
+        fourth_quadrant = false
+    ) {
+        let this_direction: AngleDirection;
         const target_angle = fourth_quadrant ? numbers.degree360 - incoming_target_angle : incoming_target_angle;
         const current_angle = fourth_quadrant ? numbers.degree360 - incoming_current_angle : incoming_current_angle;
         this_direction = target_angle > current_angle ? "counter_clockwise" : "clockwise";

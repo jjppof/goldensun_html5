@@ -6,7 +6,7 @@ import {Collision} from "./Collision";
 import {Hero} from "./Hero";
 import {TileEventManager} from "./tile_events/TileEventManager";
 import {GameEventManager} from "./game_events/GameEventManager";
-import {load_databases} from "./initializers/databases_loader";
+import {Databases, load_databases} from "./initializers/databases_loader";
 import {GameInfo, initialize_game_data} from "./initializers/initialize_info";
 import {Map, map_game_event_types} from "./Map";
 import {Battle} from "./battle/Battle";
@@ -20,7 +20,7 @@ import {Audio} from "./Audio";
 import {Storage} from "./Storage";
 import {Camera} from "./Camera";
 import {HealerMenu} from "./main_menus/HealerMenu";
-import {Snapshot} from "./Snapshot";
+import {Snapshot, SnapshotData} from "./Snapshot";
 import {base_actions} from "./utils";
 import {StartMenu} from "./main_menus/StartMenu";
 import {initialize_save_menu, SaveMenu} from "./main_menus/SaveMenu";
@@ -43,7 +43,7 @@ import {LoaderWindow} from "./windows/LoaderWindow";
  */
 export class GoldenSun {
     public game: Phaser.Game = null;
-    public dbs: any = {};
+    public dbs: Databases = {} as Databases;
     public info: GameInfo = {} as GameInfo;
     public particle_manager: Phaser.ParticleStorm = null;
     public loading_progress: string = "";
@@ -294,7 +294,7 @@ export class GoldenSun {
         this.game.camera.resetFX();
         this.loading_what = "";
 
-        const start_game = snapshot => {
+        const start_game = (snapshot: SnapshotData) => {
             this.audio.stop_bgm();
 
             //initializes the snapshot manager
@@ -480,7 +480,7 @@ export class GoldenSun {
     private initialize_utils_controls() {
         //enable full screen
         this.game.scale.fullScreenScaleMode = Phaser.ScaleManager.SHOW_ALL;
-        this.game.input.onTap.add((pointer, is_double_click) => {
+        this.game.input.onTap.add((pointer: Phaser.Pointer, is_double_click: boolean) => {
             if (is_double_click) {
                 this.game.scale.startFullScreen(true);
             }
@@ -664,7 +664,7 @@ export class GoldenSun {
         const originalRequestAnimationFrame = window.requestAnimationFrame;
         const fps_interval = 1000 / numbers.TARGET_FPS;
         let then = window.performance.now();
-        let raf_callback;
+        let raf_callback: FrameRequestCallback;
 
         const raf_controller = () => {
             const now = window.performance.now();

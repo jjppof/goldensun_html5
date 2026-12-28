@@ -21,7 +21,7 @@ export class BattleCursorManager {
     private game: Phaser.Game;
     private data: GoldenSun;
     private stage: BattleStage;
-    private target_type: string;
+    private target_type: ability_target_types;
     private ability_caster: Player;
     private choosing_targets_callback: Function;
     private range_cursor_position: number;
@@ -156,7 +156,7 @@ export class BattleCursorManager {
         target_sprite_index: number,
         step: number,
         group_length: number,
-        group_half_length
+        group_half_length: number
     ) {
         this.range_cursor_position += step;
         if (step === 0) step = BattleCursorManager.CHOOSE_TARGET_LEFT;
@@ -363,7 +363,7 @@ export class BattleCursorManager {
 
     choose_targets(
         range: ability_ranges,
-        target_type: string,
+        target_type: ability_target_types,
         ability_caster: Player,
         callback: Function,
         affects_downed: boolean = false,

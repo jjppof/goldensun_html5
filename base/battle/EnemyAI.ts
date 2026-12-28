@@ -28,7 +28,7 @@ type PlayerInfo = {
 export class EnemyAI {
     static roll_action(
         data: GoldenSun,
-        caster: PlayerInfo,
+        caster: PlayerInfo & {instance: Enemy},
         allies: PlayerInfo[],
         enemies: PlayerInfo[]
     ): PlayerAbility {
@@ -36,7 +36,7 @@ export class EnemyAI {
             return {
                 key_name: ability.key_name,
                 use_weight: ability.use_weight,
-                item_obj: null,
+                item_obj: null as Enemy["items"][0],
             };
         });
 

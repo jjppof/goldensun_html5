@@ -133,9 +133,51 @@ export enum effect_owner_types {
     ITEM = "item",
 }
 
+/** An effect of an ability or of an item, as set in abilities_db.json and items_db.json. */
+export type EffectData = {
+    type: effect_types;
+    /** If it's a list, a random number between its two values is picked each time the effect is applied. */
+    quantity?: number | [number, number];
+    operator?: effect_operators;
+    expression?: string;
+    quantity_is_absolute?: boolean;
+    rate?: number;
+    chance?: number;
+    element?: elements;
+    add_status?: boolean;
+    remove_buff?: boolean;
+    status_key_name?: permanent_status | temporary_status;
+    turns_quantity?: number;
+    variation_on_final_result?: boolean;
+    usage?: effect_usages;
+    on_caster?: boolean;
+    relative_to_property?: string;
+    sub_effect?: SubEffectData;
+    custom_msg?: string;
+    show_msg?: boolean;
+};
+
+/** An effect of an item. It's reapplied on every stats update and previewed in menus, so its quantity can't be random. */
+export type ItemEffectData = Omit<EffectData, "quantity"> & {quantity?: number};
+
+/** Tells what an effect of "damage_input" type does with the damage. */
+export type SubEffectData = Pick<
+    EffectData,
+    | "type"
+    | "operator"
+    | "expression"
+    | "quantity_is_absolute"
+    | "rate"
+    | "chance"
+    | "element"
+    | "variation_on_final_result"
+    | "usage"
+    | "on_caster"
+>;
+
 export class Effect {
     public type: effect_types;
-    public quantity: number;
+    public quantity: EffectData["quantity"];
     public operator: effect_operators;
     public expression: string;
     public effect_owner_instance: Ability | Item;
@@ -152,51 +194,40 @@ export class Effect {
     /** The current turn number of this effect. */
     public turn_count: number;
     public variation_on_final_result: boolean;
-    public usage: string;
+    public usage: effect_usages;
     public on_caster: boolean;
     public relative_to_property: string;
     public custom_msg: string;
     public show_msg: boolean;
     public char: Player;
-    public sub_effect: {
-        type: effect_types;
-        quantity_is_absolute: boolean;
-        rate: number;
-        chance: number;
-        element: elements;
-        variation_on_final_result: boolean;
-        usage: string;
-        on_caster: boolean;
-        operator: effect_operators;
-        expression: string;
-    };
+    public sub_effect: SubEffectData;
     public change: {
         before: number;
         after: number;
     };
 
     constructor(
-        type,
-        quantity,
-        operator,
-        expression, //Used instead of operator. x is the value involved, r is random number between 0 and 1
-        effect_owner_instance,
-        quantity_is_absolute, //default: false
-        rate, //default: 1.0
-        chance, //default: 1.0
-        element, //default: no_element
-        add_status, //boolean. If false, remove status
-        remove_buff, //boolean. If true, remove buffs
-        status_key_name,
-        turns_quantity,
-        variation_on_final_result,
-        usage,
-        on_caster, //boolean. default false. If true, the caster will take the effect.
-        relative_to_property, //make the calculation based on a player property
-        sub_effect,
-        custom_msg,
-        show_msg,
-        char
+        type: effect_types,
+        quantity: EffectData["quantity"],
+        operator: effect_operators,
+        expression: string, //Used instead of operator. x is the value involved, r is random number between 0 and 1
+        effect_owner_instance: Effect["effect_owner_instance"],
+        quantity_is_absolute: boolean, //default: false
+        rate: number, //default: 1.0
+        chance: number, //default: 1.0
+        element: elements, //default: no_element
+        add_status: boolean, //If false, remove status
+        remove_buff: boolean, //If true, remove buffs
+        status_key_name: Effect["status_key_name"],
+        turns_quantity: number,
+        variation_on_final_result: boolean,
+        usage: effect_usages,
+        on_caster: boolean, //default false. If true, the caster will take the effect.
+        relative_to_property: string, //make the calculation based on a player property
+        sub_effect: SubEffectData,
+        custom_msg: string,
+        show_msg: boolean,
+        char: Player
     ) {
         this.type = type;
         this.quantity = quantity;
@@ -291,7 +322,7 @@ export class Effect {
             if (this.variation_on_final_result) {
                 value += variation();
             }
-            let value_to_use;
+            let value_to_use: number;
             relative_to_property = relative_to_property ?? this.relative_to_property;
             if (relative_to_property !== undefined) {
                 value_to_use = _.get(this.char, relative_to_property);
@@ -348,7 +379,7 @@ export class Effect {
         return this.char[property];
     }
 
-    static preview_value_applied(effect_obj, base_value) {
+    static preview_value_applied(effect_obj: ItemEffectData, base_value: number) {
         if (effect_obj.quantity_is_absolute) {
             return effect_obj.quantity;
         } else {
@@ -370,7 +401,12 @@ export class Effect {
         }
     }
 
-    private check_caps(current_prop, max_prop, min_value, result_obj) {
+    private check_caps(
+        current_prop: main_stats,
+        max_prop: main_stats,
+        min_value: number,
+        result_obj: ReturnType<Effect["apply_general_value"]>
+    ) {
         if (this.char[current_prop] > this.char[max_prop]) {
             if (result_obj) {
                 result_obj.after = this.char[max_prop];
@@ -454,7 +490,7 @@ export class Effect {
         }
     }
 
-    apply_effect(direct_value?): {
+    apply_effect(direct_value?: number): {
         before?: number;
         after?: number;
         removed_effects?: Effect[];
@@ -573,7 +609,7 @@ export class Effect {
     }
 
     static add_status_to_player(
-        effect_obj: any,
+        effect_obj: EffectData,
         caster: MainChar | Enemy,
         target: MainChar | Enemy,
         ability: Ability,
@@ -652,7 +688,7 @@ export class Effect {
         return added_effect;
     }
 
-    static remove_status_from_player(effect_obj: any, target: Player) {
+    static remove_status_from_player(effect_obj: EffectData, target: Player) {
         if (![effect_types.TEMPORARY_STATUS, effect_types.PERMANENT_STATUS].includes(effect_obj.type)) {
             return {
                 removed_effects: [],
@@ -678,14 +714,14 @@ export class Effect {
                 } else {
                     if (
                         effect_obj.type === effect_types.TEMPORARY_STATUS &&
-                        target.has_temporary_status(effect_obj.status_key_name)
+                        target.has_temporary_status(effect_obj.status_key_name as temporary_status)
                     ) {
-                        target.remove_temporary_status(effect_obj.status_key_name);
+                        target.remove_temporary_status(effect_obj.status_key_name as temporary_status);
                     } else if (
                         effect_obj.type === effect_types.PERMANENT_STATUS &&
-                        target.has_permanent_status(effect_obj.status_key_name)
+                        target.has_permanent_status(effect_obj.status_key_name as permanent_status)
                     ) {
-                        target.remove_permanent_status(effect_obj.status_key_name);
+                        target.remove_permanent_status(effect_obj.status_key_name as permanent_status);
                     }
                     status_removed.push(effect_obj.status_key_name);
                     break;

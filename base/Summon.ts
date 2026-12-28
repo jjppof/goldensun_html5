@@ -1,14 +1,19 @@
-import {elements} from "./utils";
+import {ElementalValues} from "./utils";
 
-type Requirements = {[element in elements]: number};
+/** An entry of summons_db.json. */
+export type SummonData = {
+    key_name: string;
+    available: boolean;
+    requirements: ElementalValues;
+};
 
 export class Summon {
     public key_name: string;
     public index: number;
-    public requirements: Requirements;
+    public requirements: ElementalValues;
     public available: boolean;
 
-    constructor(key_name: string, index: number, requirements: Requirements, available: boolean) {
+    constructor(key_name: string, index: number, requirements: ElementalValues, available: boolean) {
         this.key_name = key_name;
         this.index = index;
         this.requirements = requirements;

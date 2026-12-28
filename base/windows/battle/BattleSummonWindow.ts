@@ -10,6 +10,7 @@ import * as _ from "lodash";
 import {CursorManager, PointVariants} from "../../utils/CursorManager";
 import {PageIndicatorModes} from "../../support_menus/PageIndicator";
 import {Control} from "utils/ControlManager";
+import {Summon} from "../../Summon";
 
 const BASE_WINDOW_X = 104;
 const BASE_WINDOW_Y = 88;
@@ -58,8 +59,8 @@ export class BattleSummonWindow {
     public page_number: number;
 
     public choosen_ability: string;
-    public summons: any[];
-    public all_summons: any[];
+    public summons: (Summon & {can_be_summoned: boolean})[];
+    public all_summons: (Summon & {can_be_summoned: boolean})[];
     public char: MainChar;
     public djinni_already_used: {[element: string]: number};
 

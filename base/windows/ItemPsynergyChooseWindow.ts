@@ -493,7 +493,7 @@ export class ItemPsynergyChooseWindow {
                 [permanent_status.HAUNT]: "haunted",
             };
             const stats_boosted = [];
-            const status_removed = {removed: [], not_removed: []};
+            const status_removed: {removed: string[]; not_removed: string[]} = {removed: [], not_removed: []};
             for (let i = 0; i < ability.effects.length; ++i) {
                 const effect_obj = ability.effects[i];
                 switch (effect_obj.type) {
@@ -512,10 +512,10 @@ export class ItemPsynergyChooseWindow {
                         break;
                     case effect_types.PERMANENT_STATUS:
                         if (!effect_obj.add_status) {
-                            if (dest_char.has_permanent_status(effect_obj.status_key_name)) {
+                            if (dest_char.has_permanent_status(effect_obj.status_key_name as permanent_status)) {
                                 Effect.remove_status_from_player(effect_obj, dest_char);
                                 status_removed.removed.push(status_label_map[effect_obj.status_key_name]);
-                                this.play_status_removed_sfx(effect_obj.status_key_name);
+                                this.play_status_removed_sfx(effect_obj.status_key_name as permanent_status);
                             } else {
                                 status_removed.not_removed.push(status_label_map[effect_obj.status_key_name]);
                             }
@@ -590,7 +590,7 @@ export class ItemPsynergyChooseWindow {
                 if (effect_obj.type == effect_types.PERMANENT_STATUS && !effect_obj.add_status) {
                     // check if char has permanent status when using permanent status removal item
                     perm_status_remover = true;
-                    status_removed ||= dest_char.has_permanent_status(effect_obj.status_key_name);
+                    status_removed ||= dest_char.has_permanent_status(effect_obj.status_key_name as permanent_status);
                 }
             }
             if (perm_status_remover) {

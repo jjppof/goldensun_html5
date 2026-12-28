@@ -7,7 +7,7 @@ is the sound effect that plays when you exit the Reveal zone.
 
 import * as _ from "lodash";
 import {GoldenSun} from "./GoldenSun";
-import {initialize_se} from "./initializers/sound_effects";
+import {initialize_se, SoundEffectsData} from "./initializers/sound_effects";
 import {Button} from "./XGamepad";
 
 /**
@@ -54,7 +54,7 @@ export class Audio {
     async init_se() {
         let load_se_promise_resolve;
         const load_se_promise = new Promise(resolve => (load_se_promise_resolve = resolve));
-        const se_data = this.game.cache.getJSON("se_db");
+        const se_data: SoundEffectsData = this.game.cache.getJSON("se_db");
         initialize_se(this.game, this.data, se_data, load_se_promise_resolve);
         await load_se_promise;
     }

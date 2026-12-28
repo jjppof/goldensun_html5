@@ -2,6 +2,8 @@ import * as numbers from "../magic_numbers";
 import {event_types, IntegerPairKey} from "../tile_events/TileEvent";
 import {directions, reverse_directions, base_actions, get_centered_pos_in_px, get_front_position} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
+import {SnapshotData} from "../Snapshot";
+import {GoldenSun} from "../GoldenSun";
 import {ControllableChar} from "../ControllableChar";
 import {storage_types} from "../Storage";
 import {GameEvent, game_event_origin} from "../game_events/GameEvent";
@@ -26,37 +28,37 @@ export class Pushable extends InteractableObjects {
     private _docked: boolean;
 
     constructor(
-        game,
-        data,
-        key_name,
-        map_index,
-        x,
-        y,
-        storage_keys,
-        allowed_tiles,
-        base_collision_layer,
-        not_allowed_tiles,
-        object_drop_tiles,
-        anchor_x,
-        anchor_y,
-        scale_x,
-        scale_y,
-        block_climb_collision_layer_shift,
-        events_info,
-        enable,
-        entangled_by_bush,
-        toggle_enable_events,
-        label,
-        allow_jumping_over_it,
-        allow_jumping_through_it,
-        psynergies_info,
-        has_shadow,
-        animation,
-        action,
-        snapshot_info,
-        affected_by_reveal,
-        active,
-        visible
+        game: Phaser.Game,
+        data: GoldenSun,
+        key_name: string,
+        map_index: number,
+        x: number,
+        y: number,
+        storage_keys: InteractableObjects["storage_keys"],
+        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
+        base_collision_layer: number,
+        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
+        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
+        anchor_x: number,
+        anchor_y: number,
+        scale_x: number,
+        scale_y: number,
+        block_climb_collision_layer_shift: number,
+        events_info: InteractableObjects["tile_events_info"],
+        enable: boolean,
+        entangled_by_bush: boolean,
+        toggle_enable_events: {event: any; on_enable: boolean}[],
+        label: string,
+        allow_jumping_over_it: boolean,
+        allow_jumping_through_it: boolean,
+        psynergies_info: InteractableObjects["_psynergies_info"],
+        has_shadow: boolean,
+        animation: string,
+        action: string,
+        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
+        affected_by_reveal: boolean,
+        active: boolean,
+        visible: boolean
     ) {
         super(
             game,
@@ -322,8 +324,8 @@ export class Pushable extends InteractableObjects {
                         dest_y = this.data.map.tile_height * (prev_y + event_shift_y + 0.5);
                     }
                 }
-                let promise_resolve;
-                promises.push(new Promise(resolve => (promise_resolve = resolve)));
+                let promise_resolve: () => void;
+                promises.push(new Promise<void>(resolve => (promise_resolve = resolve)));
                 const this_tween = this.game.add.tween(body).to(
                     {
                         x: dest_x,

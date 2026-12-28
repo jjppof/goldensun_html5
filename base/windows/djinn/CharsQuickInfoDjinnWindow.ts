@@ -44,7 +44,7 @@ export class CharsQuickInfoDjinnWindow {
     public current_status_label: TextObj;
     public return_label: TextObj;
 
-    constructor(game) {
+    constructor(game: Phaser.Game) {
         this.game = game;
 
         this.char = null;

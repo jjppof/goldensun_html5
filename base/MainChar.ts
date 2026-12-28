@@ -1,16 +1,17 @@
-import {SpriteBase} from "./SpriteBase";
-import {Classes} from "./Classes";
+import {ActionData, SpriteBase} from "./SpriteBase";
+import {ClassTable, Classes} from "./Classes";
 import {Djinn, djinn_status} from "./Djinn";
-import {Effect, effect_owner_types, effect_types} from "./Effect";
-import {Item, item_types, item_types_sort_priority} from "./Item";
+import {Effect, effect_owner_types, effect_types, ItemEffectData} from "./Effect";
+import {Item, item_types, item_types_sort_priority, weapon_types} from "./Item";
 import {Player, fighter_types, permanent_status, main_stats, effect_type_stat, elemental_stats} from "./Player";
-import {elements, ordered_elements} from "./utils";
+import {ElementalValues, elements, ordered_elements} from "./utils";
 import {ELEM_ATTR_MIN, ELEM_ATTR_MAX} from "./magic_numbers";
 import * as _ from "lodash";
 import {GameInfo, PartyData} from "./initializers/initialize_info";
 import {Ability} from "./Ability";
 import {djinn_actions} from "./main_menus/MainDjinnMenu";
 import {Button} from "./XGamepad";
+import {GoldenSun} from "./GoldenSun";
 
 export type ItemSlot = {
     key_name: string;
@@ -19,6 +20,42 @@ export type ItemSlot = {
     equipped?: boolean;
     broken?: boolean;
     additional_details?: {[detail_key: string]: string};
+};
+
+/** An entry of main_chars_db.json. The sprites of a main char are in npc_db.json, under the same key name. */
+export type MainCharData = {
+    key_name: string;
+    name: string;
+    /** In the stats curves, the value of a level is at the index equal to the level. */
+    hp_curve: number[];
+    pp_curve: number[];
+    atk_curve: number[];
+    def_curve: number[];
+    agi_curve: number[];
+    luk_curve: number[];
+    /** The experience that each level requires. The first value corresponds to level 1. */
+    exp_curve: number[];
+    starting_level: number;
+    base_level: ElementalValues;
+    base_power: ElementalValues;
+    base_resist: ElementalValues;
+    innate_abilities: string[];
+    in_party: boolean;
+    battle_scale: number;
+    battle_shadow_key: string;
+    status_sprite_shift?: number;
+    weapon_sprite_shift?: number;
+    djinn: string[];
+    items: {
+        key_name: string;
+        quantity?: number;
+        equipped?: boolean;
+        broken?: boolean;
+    }[];
+    battle_animations_variations?: {[ability_key: string]: string};
+    weapons_sprites: {[weapon_type in weapon_types]?: Pick<ActionData, "spritesheet">};
+    /** The class type of this char while there's no level in the other elements. */
+    special_class_type?: number;
 };
 
 export enum equip_slots {
@@ -56,7 +93,7 @@ export class MainChar extends Player {
 
     private info: GameInfo;
     private starting_level: number;
-    private class_table: any;
+    private class_table: ClassTable;
     private main_stats_curve: {[main_stat in main_stats]?: number[]};
     private equipped_abilities: string[];
     private _learnt_abilities: string[];
@@ -78,34 +115,34 @@ export class MainChar extends Player {
     public in_party: boolean;
 
     constructor(
-        data,
-        key_name,
-        info,
-        sprite_base,
-        weapons_sprite_base,
-        name,
-        hp_curve,
-        pp_curve,
-        atk_curve,
-        def_curve,
-        agi_curve,
-        luk_curve,
-        exp_curve,
-        starting_level,
-        class_table,
-        battle_scale,
-        base_level,
-        base_power,
-        base_resist,
-        innate_abilities,
-        in_party,
-        djinni,
-        items,
-        battle_animations_variations,
-        battle_shadow_key,
-        status_sprite_shift,
-        special_class_type,
-        weapon_sprite_shift
+        data: GoldenSun,
+        key_name: string,
+        info: GameInfo,
+        sprite_base: SpriteBase,
+        weapons_sprite_base: SpriteBase,
+        name: string,
+        hp_curve: number[],
+        pp_curve: number[],
+        atk_curve: number[],
+        def_curve: number[],
+        agi_curve: number[],
+        luk_curve: number[],
+        exp_curve: number[],
+        starting_level: number,
+        class_table: ClassTable,
+        battle_scale: number,
+        base_level: ElementalValues,
+        base_power: ElementalValues,
+        base_resist: ElementalValues,
+        innate_abilities: string[],
+        in_party: boolean,
+        djinni: string[],
+        items: MainCharData["items"],
+        battle_animations_variations: MainCharData["battle_animations_variations"],
+        battle_shadow_key: string,
+        status_sprite_shift: number,
+        special_class_type: number,
+        weapon_sprite_shift: number
     ) {
         super(data, key_name, name);
         this.info = info;
@@ -143,7 +180,7 @@ export class MainChar extends Player {
         this.main_stats_curve[main_stats.LUCK] = luk_curve;
         this.hp_recovery = 0;
         this.pp_recovery = 0;
-        this._items = items;
+        this._items = items as ItemSlot[]; //init_items sets the missing quantities
         this.equipped_abilities = [];
         this._learnt_abilities = [];
         this.innate_abilities = innate_abilities;
@@ -580,7 +617,7 @@ export class MainChar extends Player {
         );
         for (let i = 0; i < djinni_key_names.length; ++i) {
             const djinn = this.info.djinni_list[djinni_key_names[i]];
-            let lv_shift;
+            let lv_shift: number;
             switch (djinni_next_status[i]) {
                 case djinn_status.SET:
                     lv_shift = MainChar.ELEM_LV_DELTA;
@@ -644,7 +681,7 @@ export class MainChar extends Player {
      * @param item_key_name the item key name.
      * @returns returns the corresponding stat preview value of the given effect.
      */
-    preview_stats_without_item_effect(effect_type: effect_types, effect_obj: any, item_key_name: string) {
+    preview_stats_without_item_effect(effect_type: effect_types, effect_obj: ItemEffectData, item_key_name: string) {
         const preview_obj = {
             effect_obj: effect_obj,
             item_key_name: item_key_name,
@@ -669,7 +706,7 @@ export class MainChar extends Player {
             djinni_key_names?: string[];
             item_key_name?: string;
             ignore_ability_effect?: boolean;
-            effect_obj?: any;
+            effect_obj?: ItemEffectData;
             djinni_next_status?: djinn_status[];
         } = {}
     ): number {

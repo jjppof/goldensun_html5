@@ -2,7 +2,7 @@ import {TextObj, Window} from "../../Window";
 import {Item, item_types} from "../../Item";
 import {effect_types, effect_operators} from "../../Effect";
 import {GoldenSun} from "../../GoldenSun";
-import {ItemSlot, item_equip_slot, MainChar} from "../../MainChar";
+import {equip_slots, ItemSlot, item_equip_slot, MainChar} from "../../MainChar";
 import * as _ from "lodash";
 import {main_stats} from "../../Player";
 
@@ -43,7 +43,7 @@ export class StatsCheckWithItemWindow {
     public item: Item;
     public item_obj: ItemSlot;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.char = null;
@@ -125,7 +125,12 @@ export class StatsCheckWithItemWindow {
         }
     }
 
-    set_compare_arrows(effect_type, equip_slot_property, current_stats_property, compare_removing) {
+    set_compare_arrows(
+        effect_type: effect_types,
+        equip_slot_property: equip_slots,
+        current_stats_property: main_stats,
+        compare_removing: boolean
+    ) {
         let effect_obj = _.find(this.item.effects, {type: effect_type});
         let preview_stats;
         if (effect_obj !== undefined) {
@@ -167,7 +172,7 @@ export class StatsCheckWithItemWindow {
         this.update_preview_text(preview_stats, effect_type);
     }
 
-    update_preview_text(value, effect_type) {
+    update_preview_text(value: number, effect_type: effect_types) {
         this.preview_stats_texts[effect_type].text.visible = true;
         this.preview_stats_texts[effect_type].shadow.visible = true;
         this.base_window.update_text(value.toString(), this.preview_stats_texts[effect_type]);
@@ -208,7 +213,7 @@ export class StatsCheckWithItemWindow {
         );
     }
 
-    open(char, item, item_obj, callback?) {
+    open(char: MainChar, item: Item, item_obj: ItemSlot, callback?: () => void) {
         this.char = char;
         this.item = item;
         this.item_obj = item_obj;
@@ -221,7 +226,7 @@ export class StatsCheckWithItemWindow {
         }, false);
     }
 
-    close(callback?) {
+    close(callback?: () => void) {
         this.base_window.close(() => {
             this.window_open = false;
             if (callback !== undefined) {

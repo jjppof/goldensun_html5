@@ -14,13 +14,13 @@ export class BattleDescriptionWindow {
     public description: TextObj;
     public is_open: boolean;
 
-    constructor(game) {
+    constructor(game: Phaser.Game) {
         this.game = game;
         this.base_window = new Window(this.game, BASE_WIN_X, BASE_WIN_Y, BASE_WIN_WIDTH, BASE_WIN_HEIGHT);
         this.description = this.base_window.set_text_in_position("", DESCRIPTION_X, DESCRIPTION_Y);
     }
 
-    update_position(on_top) {
+    update_position(on_top: boolean) {
         if (on_top) {
             this.base_window.update_position({y: BASE_WIN_TOP_Y});
         } else {
@@ -28,7 +28,7 @@ export class BattleDescriptionWindow {
         }
     }
 
-    set_description(description) {
+    set_description(description: string) {
         this.base_window.update_text(description, this.description);
     }
 

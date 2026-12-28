@@ -1,4 +1,4 @@
-import {Effect, effect_types} from "./Effect";
+import {Effect, EffectData, effect_types} from "./Effect";
 import {elements, ordered_elements} from "./utils";
 import * as _ from "lodash";
 import {Subject} from "rxjs";
@@ -78,7 +78,9 @@ export const effect_type_elemental_stat: {[effect_type in effect_types]?: elemen
     [effect_types.ELEMENTAL_LEVEL]: elemental_stats.LEVEL,
 };
 
-export const on_catch_status_msg = {
+type StatusMessages = {[status in permanent_status | temporary_status]?: (target: Player) => string};
+
+export const on_catch_status_msg: StatusMessages = {
     [temporary_status.DELUSION]: target => `${target.name} is wrapped in delusion!`,
     [temporary_status.STUN]: target => `${target.name} has been stunned!`,
     [temporary_status.SLEEP]: target => `${target.name} falls asleep!`,
@@ -94,7 +96,7 @@ export const on_catch_status_msg = {
     [permanent_status.HAUNT]: target => `An evil spirit grips ${target.name}!`,
 };
 
-export const on_remove_status_msg = {
+export const on_remove_status_msg: StatusMessages = {
     [temporary_status.DELUSION]: target => `${target.name} sees clearly once again!`,
     [temporary_status.STUN]: target => `${target.name} is no longer stunned!`,
     [temporary_status.SLEEP]: target => `${target.name} wakes from slumber!`,
@@ -326,7 +328,7 @@ export abstract class Player {
     }
 
     /** Updates all stats, class info and abilities of this player. */
-    abstract update_all();
+    abstract update_all(): void;
 
     apply_turns_count_value() {
         this.turns = this.base_turns + this.extra_turns;
@@ -369,7 +371,7 @@ export abstract class Player {
         return null;
     }
 
-    set_effect_turns_count(effect, value = -1, relative = true) {
+    set_effect_turns_count(effect: Effect | EffectData, value = -1, relative = true) {
         switch (effect.type) {
             case effect_types.TEMPORARY_STATUS:
                 return (this.effect_turns_count[effect.status_key_name] = relative
@@ -402,7 +404,7 @@ export abstract class Player {
     }
 
     add_effect(
-        effect_obj: any,
+        effect_obj: EffectData,
         effect_owner_instance: Effect["effect_owner_instance"],
         apply = false
     ): {

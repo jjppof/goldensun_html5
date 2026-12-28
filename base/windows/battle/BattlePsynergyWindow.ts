@@ -413,7 +413,14 @@ export class BattlePsynergyWindow {
         });
     }
 
-    open(char, close_callback, set_description, expanded = false, djinn = null, next_djinn_status = null) {
+    open(
+        char: MainChar,
+        close_callback: Function,
+        set_description: Function,
+        expanded = false,
+        djinn: Djinn = null,
+        next_djinn_status: djinn_status = null
+    ) {
         this.char = char;
         this.close_callback = close_callback;
         this.set_description = set_description;

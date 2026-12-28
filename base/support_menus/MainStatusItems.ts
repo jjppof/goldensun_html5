@@ -253,7 +253,7 @@ export class MainStatusItems extends StatusComponent {
         const all_items = [...this.selected_char.items];
         this.char_items = [];
 
-        let page_items = [];
+        let page_items: ItemSlot[] = [];
         let count = 0;
 
         all_items.forEach(item_slot => {

@@ -4,6 +4,7 @@ import {StatsCheckWithItemWindow} from "./StatsCheckWithItemWindow";
 import {ClassChangeWithItemWindow} from "./ClassChangeWithItemWindow";
 import {Item, item_types} from "../../Item";
 import {AbilityGetWithItemWindow} from "./AbilityGetWithItemWindow";
+import {ItemSlot, MainChar} from "../../MainChar";
 
 export class StatsOrClassCheckWithItemWindow {
     public game: Phaser.Game;
@@ -15,7 +16,7 @@ export class StatsOrClassCheckWithItemWindow {
 
     private item: Item;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
 
@@ -62,7 +63,7 @@ export class StatsOrClassCheckWithItemWindow {
         if (this.item_change_stats_window.window_open) this.item_change_stats_window.compare_items(compare_removing);
     }
 
-    open(char, item, item_obj, callback?) {
+    open(char: MainChar, item: Item, item_obj: ItemSlot, callback?: () => void) {
         this.item = item;
 
         if (this.item.type === item_types.CLASS_CHANGER) {
@@ -74,7 +75,7 @@ export class StatsOrClassCheckWithItemWindow {
         }
     }
 
-    close(callback?) {
+    close(callback?: () => void) {
         if (this.item_change_stats_window.window_open) this.item_change_stats_window.close(callback);
         if (this.item_change_class_window.window_open) this.item_change_class_window.close(callback);
         if (this.item_grant_ability_window.window_open) this.item_grant_ability_window.close(callback);

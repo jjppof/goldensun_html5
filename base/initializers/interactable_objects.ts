@@ -1,11 +1,12 @@
 import {GoldenSun} from "../GoldenSun";
-import {SpriteBase} from "../SpriteBase";
+import {ActionData, SpriteBase} from "../SpriteBase";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_interactable_objs_data(
     game: Phaser.Game,
     data: GoldenSun,
-    interactable_objects_db: any,
+    interactable_objects_db: Databases["interactable_objects_db"],
     load_promise_resolve: () => void
 ) {
     const iter_obj_sprite_base_list: GameInfo["iter_objs_sprite_base_list"] = {};
@@ -22,10 +23,10 @@ export function initialize_interactable_objs_data(
             iter_obj_sprite_base_list[iter_obj_data.key_name] = sprite_base;
             for (let i = 0; i < actions.length; ++i) {
                 const action_key = actions[i];
-                let action_obj;
+                let action_obj: ActionData;
                 if ("same_as" in iter_obj_data.actions[action_key]) {
                     const reference_key = iter_obj_data.actions[action_key].same_as;
-                    action_obj = iter_obj_data.actions[reference_key];
+                    action_obj = iter_obj_data.actions[reference_key] as ActionData;
                 } else {
                     action_obj = iter_obj_data.actions[action_key];
                 }

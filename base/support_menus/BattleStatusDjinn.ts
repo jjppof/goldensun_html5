@@ -188,7 +188,7 @@ export class BattleStatusDjinn extends StatusComponent {
     private update_djinn() {
         const djinn_list = this.selected_char.djinni;
 
-        let col_djinn = [];
+        let col_djinn: Djinn[] = [];
         this.char_djinn = [];
 
         let count = 0;

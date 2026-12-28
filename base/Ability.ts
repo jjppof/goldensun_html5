@@ -1,3 +1,4 @@
+import {EffectData} from "./Effect";
 import {elements} from "./utils";
 
 export enum ability_types {
@@ -93,20 +94,51 @@ export const diminishing_ratios = {
     },
 };
 
+/** An entry of abilities_db.json. */
+export type AbilityData = {
+    key_name: string;
+    name: string;
+    description: string;
+    type: ability_types;
+    element: elements;
+    battle_target: ability_target_types;
+    range: ability_ranges;
+    pp_cost: number;
+    ability_power: number;
+    effects_outside_battle: boolean;
+    is_battle_ability: boolean;
+    is_field_psynergy: boolean;
+    effects: EffectData[];
+    ability_category: ability_categories;
+    battle_animation_key: string;
+    priority_move?: boolean;
+    has_critical?: boolean;
+    crit_mult_factor?: number;
+    can_switch_to_unleash?: boolean;
+    can_be_evaded?: boolean;
+    /** If true, the damage drops faster on the targets that are far from the center of the range. */
+    use_diminishing_ratio?: boolean;
+    msg_type?: ability_msg_types;
+    affects_pp?: boolean;
+    has_animation_variation?: boolean;
+    can_be_mirrored?: boolean;
+    affects_downed?: boolean;
+};
+
 export class Ability {
     public key_name: string;
     public name: string;
     public description: string;
     public type: ability_types;
     public element: elements;
-    public battle_target: string;
+    public battle_target: ability_target_types;
     public range: ability_ranges;
     public pp_cost: number;
     public ability_power: number;
     public effects_outside_battle: boolean;
     public is_battle_ability: boolean;
     public is_field_psynergy: boolean;
-    public effects: any;
+    public effects: EffectData[];
     public ability_category: ability_categories;
     public battle_animation_key: string;
     public priority_move: boolean;
@@ -122,32 +154,32 @@ export class Ability {
     public affects_downed: boolean;
 
     constructor(
-        key_name,
-        name,
-        description,
-        type,
-        element,
-        battle_target,
-        range,
-        pp_cost,
-        ability_power,
-        effects_outside_battle,
-        is_battle_ability,
-        is_field_psynergy,
-        effects,
-        ability_category,
-        battle_animation_key,
-        priority_move,
-        has_critical,
-        crit_mult_factor,
-        can_switch_to_unleash,
-        can_be_evaded,
-        use_diminishing_ratio,
-        msg_type,
-        affects_pp,
-        has_animation_variation,
-        can_be_mirrored,
-        affects_downed
+        key_name: string,
+        name: string,
+        description: string,
+        type: ability_types,
+        element: elements,
+        battle_target: ability_target_types,
+        range: ability_ranges,
+        pp_cost: number,
+        ability_power: number,
+        effects_outside_battle: boolean,
+        is_battle_ability: boolean,
+        is_field_psynergy: boolean,
+        effects: EffectData[],
+        ability_category: ability_categories,
+        battle_animation_key: string,
+        priority_move: boolean,
+        has_critical: boolean,
+        crit_mult_factor: number,
+        can_switch_to_unleash: boolean,
+        can_be_evaded: boolean,
+        use_diminishing_ratio: boolean,
+        msg_type: ability_msg_types,
+        affects_pp: boolean,
+        has_animation_variation: boolean,
+        can_be_mirrored: boolean,
+        affects_downed: boolean
     ) {
         this.key_name = key_name;
         this.name = name;

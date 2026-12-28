@@ -66,7 +66,7 @@ export class BattleDjinnWindow {
     public page_index: number;
     public page_number: number;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
 
@@ -229,7 +229,7 @@ export class BattleDjinnWindow {
 
     get_next_status() {
         const this_djinn = this.data.info.djinni_list[this.djinni[this.djinn_index]];
-        let next_status: string;
+        let next_status: djinn_status;
 
         switch (this_djinn.status) {
             case djinn_status.SET:

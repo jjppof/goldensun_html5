@@ -45,7 +45,7 @@ export class Storage {
     private _internal_storage: {[key_name: string]: StorageRecord} = {};
     private _engine_storage: {[key_name: string]: StorageRecord} = {};
 
-    constructor(data) {
+    constructor(data: GoldenSun) {
         this.data = data;
     }
 

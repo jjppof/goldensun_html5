@@ -1,3 +1,4 @@
+import {ItemEffectData} from "./Effect";
 import {elements} from "./utils";
 
 export enum item_types {
@@ -42,6 +43,38 @@ export enum weapon_types {
     STAFF = "staff",
 }
 
+/** An entry of items_db.json. */
+export type ItemData = {
+    key_name: string;
+    name: string;
+    type: item_types;
+    description: string;
+    use_type: use_types;
+    curses_when_equipped: boolean;
+    cant_be_removed: boolean;
+    rare_item: boolean;
+    important_item: boolean;
+    carry_up_to_30: boolean;
+    effects: ItemEffectData[];
+    element: elements;
+    /** An ability key name. Empty if this item doesn't unleash an ability. */
+    unleash_ability: string;
+    unleash_rate: number;
+    /** An ability key name. Empty if this item can't be used. */
+    use_ability: string;
+    equipable_chars: string[];
+    price: number;
+    /** An ability key name. Empty if this item doesn't grant an ability. */
+    granted_ability: string;
+    granted_class_type?: number;
+    weapon_type?: weapon_types;
+    /** The items that can be forged from this one. */
+    items_after_forge?: {
+        key_name: string;
+        chance: number;
+    }[];
+};
+
 export class Item {
     public static readonly BREAKS_CHANCE = 1 / 8;
 
@@ -55,7 +88,7 @@ export class Item {
     public rare_item: boolean;
     public important_item: boolean;
     public carry_up_to_30: boolean;
-    public effects: any;
+    public effects: ItemEffectData[];
     public element: elements;
     public unleash_ability: string;
     public unleash_rate: number;
@@ -66,35 +99,32 @@ export class Item {
     public equipable: boolean;
     public granted_class_type: number;
     public weapon_type: weapon_types;
-    public items_after_forge: {
-        key_name: string;
-        chance: number;
-    }[];
+    public items_after_forge: ItemData["items_after_forge"];
     public index: number;
 
     constructor(
-        key_name,
-        name,
-        type,
-        description,
-        use_type,
-        curses_when_equipped,
-        cant_be_removed,
-        rare_item,
-        important_item,
-        carry_up_to_30,
-        effects,
-        element,
-        unleash_ability,
-        unleash_rate,
-        use_ability,
-        equipable_chars,
-        price,
-        granted_ability,
-        granted_class_type,
-        weapon_type,
-        items_after_forge,
-        index
+        key_name: string,
+        name: string,
+        type: item_types,
+        description: string,
+        use_type: use_types,
+        curses_when_equipped: boolean,
+        cant_be_removed: boolean,
+        rare_item: boolean,
+        important_item: boolean,
+        carry_up_to_30: boolean,
+        effects: ItemEffectData[],
+        element: elements,
+        unleash_ability: string,
+        unleash_rate: number,
+        use_ability: string,
+        equipable_chars: string[],
+        price: number,
+        granted_ability: string,
+        granted_class_type: number,
+        weapon_type: weapon_types,
+        items_after_forge: ItemData["items_after_forge"],
+        index: number
     ) {
         this.key_name = key_name;
         this.name = name;

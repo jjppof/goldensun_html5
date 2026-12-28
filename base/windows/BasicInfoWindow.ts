@@ -203,7 +203,7 @@ export class BasicInfoWindow {
     Input: char [string] - The character selected by default
            callback [function] - Callback function (Optional)
            basic_stats [boolean] - Whether it's basic stats or gear stats*/
-    open(char: MainChar, callback?, basic_stats: boolean = true) {
+    open(char: MainChar, callback?: () => void, basic_stats: boolean = true) {
         if (basic_stats) {
             this.set_char_basic_stats(char);
         } else {
@@ -220,7 +220,7 @@ export class BasicInfoWindow {
     /*Closes the window
 
     Input: callback [function] - Callback function (Optional)*/
-    close(callback?) {
+    close(callback?: () => void) {
         this.basic_stats_group.visible = false;
         this.gear_stats_group.visible = false;
         this.base_window.close(() => {

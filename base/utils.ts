@@ -19,6 +19,12 @@ export enum elements {
 /** Default elements order */
 export const ordered_elements = [elements.VENUS, elements.MERCURY, elements.MARS, elements.JUPITER];
 
+/** One of the four elements. */
+export type BasicElement = elements.VENUS | elements.MERCURY | elements.MARS | elements.JUPITER;
+
+/** A number for each of the four elements, like power, resist, level or djinn count. */
+export type ElementalValues = {[element in BasicElement]: number};
+
 /** Element names */
 export const element_names = {
     [elements.VENUS]: "Earth",

@@ -1,6 +1,25 @@
 import {GoldenSun} from "GoldenSun";
 import {msg_types} from "./Logger";
 
+/** The spritesheet of an action and its animations. Actions are set in the NPCs, IOs, enemies and misc db files. */
+export type ActionData = {
+    spritesheet: {
+        image: string;
+        json: string;
+    };
+    animations: string[];
+    /** The frames count for all animations or a list with the count of each animation. */
+    frames_count: number | number[];
+    /**
+     * The frame rate for all animations or a list with the rate of each animation. In this list, the rate of an
+     * animation can also be a list, with the rate of each frame. A list with only one item applies to all animations.
+     */
+    frame_rate: number | (number | number[])[];
+    /** Whether all animations loop or a list with the value of each animation. Default is true. */
+    loop?: boolean | boolean[];
+    initial_animation?: string;
+};
+
 /**
  * This class holds all the info related to spritesheet data, animations, actions
  * and the appropriate methods to generate this info.
@@ -13,10 +32,10 @@ export class SpriteBase {
     private actions: {
         [action: string]: {
             animations?: string[];
-            frame_counts?: any;
-            frame_rate?: {[animation: string]: any};
-            loop?: boolean | boolean[];
-            spritesheet?: {image: string; json: string};
+            frame_counts?: number[];
+            frame_rate?: {[animation: string]: number | number[]};
+            loop?: ActionData["loop"];
+            spritesheet?: ActionData["spritesheet"];
             frame_names?: {[animation: string]: string[]};
         };
     };
@@ -24,7 +43,7 @@ export class SpriteBase {
         [alias: string]: string;
     };
 
-    constructor(data, key_name, actions) {
+    constructor(data: GoldenSun, key_name: string, actions: string[]) {
         this.data = data;
         this.key_name = key_name;
         this.actions = {};
@@ -38,7 +57,7 @@ export class SpriteBase {
         return Object.keys(this.actions).sort();
     }
 
-    setActionAnimations(action, animations, frame_counts) {
+    setActionAnimations(action: string, animations: string[], frame_counts: ActionData["frames_count"]) {
         if (!this.actions.hasOwnProperty(action)) {
             this.data.logger.log_message(`Sprite '${this.key_name}' has no action '${action}'.`, msg_types.ERROR);
             return;
@@ -61,7 +80,7 @@ export class SpriteBase {
         }
     }
 
-    setActionFrameRate(action, frame_rate) {
+    setActionFrameRate(action: string, frame_rate: ActionData["frame_rate"]) {
         if (!this.actions.hasOwnProperty(action)) {
             this.data.logger.log_message(`Sprite '${this.key_name}' has no action '${action}'.`, msg_types.ERROR);
             return;
@@ -76,7 +95,7 @@ export class SpriteBase {
         this.actions[action].frame_rate = {};
         for (let i = 0; i < this.actions[action].animations.length; ++i) {
             const animation = this.actions[action].animations[i];
-            let this_frame_rate;
+            let this_frame_rate: number | number[];
             if (Array.isArray(frame_rate)) {
                 if (frame_rate.length === 1) {
                     this_frame_rate = frame_rate[0];
@@ -97,18 +116,18 @@ export class SpriteBase {
         }
     }
 
-    setActionLoop(action, loop) {
+    setActionLoop(action: string, loop: ActionData["loop"]) {
         this.actions[action].loop = loop;
     }
 
-    setActionSpritesheet(action, spritesheet_image_url, spritesheet_json_url) {
+    setActionSpritesheet(action: string, spritesheet_image_url: string, spritesheet_json_url: string) {
         this.actions[action].spritesheet = {
             image: spritesheet_image_url,
             json: spritesheet_json_url,
         };
     }
 
-    setActionAlias(game: Phaser.Game, alias, reference_action) {
+    setActionAlias(game: Phaser.Game, alias: string, reference_action: string) {
         if (reference_action in this.actions) {
             this.actions[alias] = this.actions[reference_action];
             game.cache.setCacheAlias(this.getSpriteKey(alias), this.getSpriteKey(reference_action), Phaser.Cache.IMAGE);
@@ -116,7 +135,7 @@ export class SpriteBase {
         }
     }
 
-    getActionRefFromAlias(alias) {
+    getActionRefFromAlias(alias: string) {
         if (alias in this.action_aliases) {
             return this.action_aliases[alias];
         }
@@ -149,7 +168,14 @@ export class SpriteBase {
         }
     }
 
-    private generateFrameNames(action, animation, start, stop, suffix, zeroPad) {
+    private generateFrameNames(
+        action: string,
+        animation: string,
+        start: number,
+        stop: number,
+        suffix: string,
+        zeroPad: number
+    ) {
         this.actions[action].frame_names[animation] = Phaser.Animation.generateFrameNames(
             `${action}/${animation}/`,
             start,
@@ -159,7 +185,7 @@ export class SpriteBase {
         );
     }
 
-    setAnimation(sprite: Phaser.Sprite, action) {
+    setAnimation(sprite: Phaser.Sprite, action: string) {
         if (action in this.actions) {
             const animations = this.actions[action].animations;
             const loop = this.actions[action].loop ?? true;
@@ -201,12 +227,12 @@ export class SpriteBase {
         }
     }
 
-    getFrameName(action, animation, index = 0) {
+    getFrameName(action: string, animation: string, index = 0) {
         const formatted_index = index.toLocaleString("en-US", {minimumIntegerDigits: 2, useGrouping: false});
         return `${action}/${animation}/${formatted_index}`;
     }
 
-    getFrameRate(action, animation) {
+    getFrameRate(action: string, animation: string) {
         if (action in this.actions) {
             if (animation in this.actions[action].frame_rate) {
                 return this.actions[action].frame_rate[animation];
@@ -219,7 +245,7 @@ export class SpriteBase {
         return null;
     }
 
-    getFrameNumber(action, animation) {
+    getFrameNumber(action: string, animation: string) {
         if (action in this.actions) {
             if (animation in this.actions[action].frame_names) {
                 return this.actions[action].frame_names[animation].length;
@@ -232,20 +258,20 @@ export class SpriteBase {
         return null;
     }
 
-    getSpriteKey(action) {
+    getSpriteKey(action: string) {
         return `${this.key_name}${SpriteBase.ACTION_ANIM_SEPARATOR}${action}`;
     }
 
-    getAnimationKey(action, animation) {
+    getAnimationKey(action: string, animation: string) {
         return `${action}${SpriteBase.ACTION_ANIM_SEPARATOR}${animation}`;
     }
 
-    static getSpriteAction(sprite) {
+    static getSpriteAction(sprite: Phaser.Sprite) {
         const key = sprite.key as string;
         return key.substring(key.lastIndexOf(SpriteBase.ACTION_ANIM_SEPARATOR) + 1, key.length);
     }
 
-    static getKeyName(sprite) {
+    static getKeyName(sprite: Phaser.Sprite) {
         const key = sprite.key as string;
         return key.substring(0, key.indexOf(SpriteBase.ACTION_ANIM_SEPARATOR));
     }

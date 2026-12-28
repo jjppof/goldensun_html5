@@ -129,6 +129,32 @@ export type Button = AdvanceButton | EngineButton;
 /** A real controller or an engine button */
 export type AnyButton = Button | ControllerButton;
 
+type KeyboardInputs = {[button_name in keyof typeof AdvanceButton | keyof typeof EngineButton]?: string};
+
+/** The input settings of init.json. */
+export type InputSettings = {
+    /**
+     * The key of each button. Accepts the names available in Phaser.Keyboard, optionally preceded by the
+     * ALT, CTRL and/or SHIFT modifiers. Example: "SHIFT+PAGE_UP".
+     */
+    default_inputs: KeyboardInputs;
+    /** The same as default_inputs, for browsers in French. */
+    azerty_inputs: KeyboardInputs;
+    /** The button that corresponds to each controller button. The keys are the names available in Phaser.Gamepad. */
+    gamepad_rinputs: {[button_code: string]: keyof typeof AdvanceButton | keyof typeof ControllerButton};
+    /** The buttons for the negative and positive sides of each stick axis. The keys are as in gamepad_rinputs. */
+    gamepad_rsticks: {[axis_code: string]: [keyof typeof ControllerButton, keyof typeof ControllerButton]};
+    /** Up to three controller buttons that trigger an engine button when pressed together. Example: "LT+A". */
+    gamepad_inputs: {[button_name in keyof typeof EngineButton]?: string};
+    gamepad?: {
+        use_trigger_as_button?: boolean;
+        left_stick_as_dpad?: boolean;
+        right_stick_as_dpad?: boolean;
+        trigger_dead_zone?: number;
+        stick_dead_zone?: number;
+    };
+};
+
 /** Used to map a real button/key to an emulated controller */
 type KeyMap = {
     /** Game button */
@@ -192,9 +218,9 @@ export class Gamepad {
      * @param {GoldenSun} data - Master game data object
      * @param {string} [input_type=default_inputs] - Keyboard key mapping configuration name
      */
-    static initialize(data: GoldenSun, input_type: string = "default_inputs") {
+    static initialize(data: GoldenSun, input_type: "default_inputs" | "azerty_inputs" = "default_inputs") {
         // Load default gamepad buttons configuration
-        const gamepad_mapping = Object.entries(data.dbs.init_db.gamepad_rinputs as {[code: string]: string}).map(
+        const gamepad_mapping = Object.entries(data.dbs.init_db.gamepad_rinputs).map(
             ([button_code, game_button]): KeyMap => ({
                 name: game_button,
                 game_button: Button[game_button] ?? ControllerButton[game_button],
@@ -202,7 +228,7 @@ export class Gamepad {
             })
         );
         // Load custom gamepad buttons configuration
-        const gamepad_custom_mapping = Object.entries(data.dbs.init_db.gamepad_inputs as {[code: string]: string}).map(
+        const gamepad_custom_mapping = Object.entries(data.dbs.init_db.gamepad_inputs).map(
             ([game_button, button_code]): KeyMap => {
                 const matches = button_code.match(/^(?:(?:(\w+) *\+ *)?(\w+) *\+ *)?(\w+)$/);
                 if (!matches) console.error("Input not recognized " + button_code);
@@ -223,9 +249,7 @@ export class Gamepad {
             }
         );
         // Load gamepad stick configuration
-        const gamepad_stick_mapping = Object.entries(
-            data.dbs.init_db.gamepad_rsticks as {[code: string]: [string, string]}
-        ).map(
+        const gamepad_stick_mapping = Object.entries(data.dbs.init_db.gamepad_rsticks).map(
             ([button_code, game_buttons]): KeyMap => ({
                 game_button: null,
                 game_buttons: game_buttons.map(gb => ControllerButton[gb]),
@@ -235,7 +259,7 @@ export class Gamepad {
         Gamepad.gamepad_stick_mapping = gamepad_stick_mapping;
         Gamepad.gamepad_mapping = gamepad_mapping.concat(gamepad_custom_mapping);
         // Load keyboard keys configuration
-        Gamepad.keyboard_mapping = Object.entries(data.dbs.init_db[input_type] as {[code: string]: string}).map(
+        Gamepad.keyboard_mapping = Object.entries(data.dbs.init_db[input_type]).map(
             ([game_button, key_code]): KeyMap => {
                 const matches = key_code.match(
                     /^(?:(?:(?:(ALT|CTRL|SHIFT) *\+ *)?(ALT|CTRL|SHIFT) *\+ *)?(ALT|CTRL|SHIFT) *\+ *)?(\w+)$/

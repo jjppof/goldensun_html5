@@ -92,7 +92,7 @@ export class DjinnPsynergyWindow {
      */
     grant_control() {
         //Missing check for different states on A Key. Using Set sound for all
-        const close = execute_operation => {
+        const close: (execute_operation: boolean) => void = execute_operation => {
             this.execute_operation = execute_operation;
             this.close(this.close_callback);
         };

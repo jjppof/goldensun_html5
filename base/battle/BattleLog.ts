@@ -1,6 +1,6 @@
 import * as numbers from "../magic_numbers";
-import {ability_msg_types} from "../Ability";
-import {Effect, effect_names, effect_types} from "../Effect";
+import {Ability, ability_msg_types} from "../Ability";
+import {Effect, EffectData, effect_names, effect_types} from "../Effect";
 import {element_names, FONT_NAME} from "../utils";
 import {main_stats, on_remove_status_msg, Player} from "../Player";
 import {BG_Y, BG_HEIGHT} from "./BattleStage";
@@ -18,7 +18,7 @@ export class BattleLog {
     private logs: Phaser.BitmapText[];
     private mask: Phaser.Graphics;
 
-    constructor(game) {
+    constructor(game: Phaser.Game) {
         this.game = game;
         this.x = this.game.camera.x;
         this.y = this.game.camera.y;
@@ -36,7 +36,7 @@ export class BattleLog {
         this.mask.endFill();
     }
 
-    create(y_pos) {
+    create(y_pos: number) {
         const log_text = this.game.add.bitmapText(this.x + LOG_X, y_pos, FONT_NAME, "", numbers.FONT_SIZE);
         log_text.tint = numbers.DEFAULT_FONT_COLOR;
         log_text.smoothed = false;
@@ -44,9 +44,9 @@ export class BattleLog {
         return log_text;
     }
 
-    add(text) {
-        let resolve_anim;
-        const promise = new Promise(resolve => {
+    add(text: string) {
+        let resolve_anim: () => void;
+        const promise = new Promise<void>(resolve => {
             resolve_anim = resolve;
         });
         if (this.logs[0].text === "") {
@@ -85,7 +85,7 @@ export class BattleLog {
         return promise;
     }
 
-    add_ability(caster, ability, item_name, djinn_name, force_use = false) {
+    add_ability(caster: Player, ability: Ability, item_name: string, djinn_name: string, force_use = false) {
         let msg: string = "";
         const msg_type = force_use ? ability_msg_types.USE : ability.msg_type;
         switch (msg_type) {
@@ -117,9 +117,9 @@ export class BattleLog {
         return msg;
     }
 
-    add_recover_effect(effect: Effect, char?: Player) {
+    add_recover_effect(effect: Effect | EffectData, char?: Player) {
         let msg: string = "";
-        const player = char ?? effect.char;
+        const player = char ?? (effect as Effect).char;
         switch (effect.type) {
             case effect_types.MAX_HP:
             case effect_types.MAX_PP:
@@ -143,7 +143,7 @@ export class BattleLog {
         return msg;
     }
 
-    add_damage(damage, target, pp_damage = false) {
+    add_damage(damage: number, target: Player, pp_damage = false) {
         let msg: string = "";
         const stat_str = pp_damage ? "PP" : "HP";
         const current_property = pp_damage ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;

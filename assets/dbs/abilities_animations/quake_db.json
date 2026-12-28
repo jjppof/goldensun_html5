@@ -20,7 +20,7 @@
         "per_target": false,
         "position": "behind",
         "geometry_info": {
-            "color": 0,
+            "color": "0x000000",
             "width": 40,
             "height": 16
         },
@@ -37,7 +37,7 @@
         "per_target": false,
         "position": "behind",
         "geometry_info": {
-            "color": 0,
+            "color": "0x000000",
             "width": 40,
             "height": 16
         },
@@ -54,7 +54,7 @@
         "per_target": false,
         "position": "behind",
         "geometry_info": {
-            "color": 0,
+            "color": "0x000000",
             "width": 40,
             "height": 16
         },

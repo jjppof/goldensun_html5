@@ -28,6 +28,8 @@ import {Breakable} from "./interactable_objects/Breakable";
 import {Window} from "./Window";
 import {GAME_HEIGHT, GAME_WIDTH} from "./magic_numbers";
 import {WhirlwindSource} from "./interactable_objects/WhirlwindSource";
+import {BgmData} from "./initializers/bgm";
+import {ActionData} from "./SpriteBase";
 
 export enum map_game_event_types {
     REGULAR = "regular",
@@ -35,6 +37,27 @@ export enum map_game_event_types {
     BEFORE_CONFIG = "before_config",
     BEFORE_CAMERA_FADE = "before_camera_fade",
 }
+
+/** An entry of maps_db.json. */
+export type MapData = {
+    key_name: string;
+    name: string;
+    bgm?: BgmData;
+    tileset_files: {
+        image: string;
+        json: string;
+    };
+    lazy_load?: boolean;
+    /** Whether the collision shapes are in the Tiled file. If false, they come from the collision files. */
+    collision_embedded?: boolean;
+    /** Only for maps without embedded collision: the physics key name of each collision layer. */
+    collision_key_names?: string[];
+    /** Only for maps without embedded collision: the physics json path of each collision layer. */
+    collision_files?: string[];
+    expected_party_level?: number;
+    background_key?: string;
+    show_map_name?: boolean;
+};
 
 /** The class reponsible for the maps of the engine. */
 export class Map {
@@ -45,10 +68,10 @@ export class Map {
     private data: GoldenSun;
     private _name: string;
     private _key_name: string;
-    private physics_names: string;
+    private physics_names: string[];
     private tileset_image_url: string;
     private tileset_json_url: string;
-    private physics_jsons_url: string;
+    private physics_jsons_url: string[];
     private _sprite: Phaser.Tilemap;
     private _events: {[location_key: number]: TileEvent[]};
     private _shapes: {
@@ -159,21 +182,21 @@ export class Map {
     };
 
     constructor(
-        game,
-        data,
-        name,
-        key_name,
-        physics_names,
-        tileset_image_url,
-        tileset_json_url,
-        physics_jsons_url,
-        lazy_load,
-        collision_embedded,
-        bgm_key,
-        bgm_url,
-        expected_party_level,
-        background_key,
-        show_map_name
+        game: Phaser.Game,
+        data: GoldenSun,
+        name: string,
+        key_name: string,
+        physics_names: string[],
+        tileset_image_url: string,
+        tileset_json_url: string,
+        physics_jsons_url: string[],
+        lazy_load: boolean,
+        collision_embedded: boolean,
+        bgm_key: string,
+        bgm_url: string,
+        expected_party_level: number,
+        background_key: string,
+        show_map_name: boolean
     ) {
         this.game = game;
         this.data = data;
@@ -1281,7 +1304,7 @@ export class Map {
                 } else {
                     if ("same_as" in interactable_object_db.actions[action]) {
                         const same_as_key = interactable_object_db.actions[action].same_as;
-                        animation = interactable_object_db.actions[same_as_key].initial_animation;
+                        animation = (interactable_object_db.actions[same_as_key] as ActionData).initial_animation;
                     } else {
                         animation = interactable_object_db.actions[action].initial_animation;
                     }
@@ -1502,7 +1525,7 @@ export class Map {
         this.sprite.objects = _.mapKeys(this.sprite.objects, (objs: any, layer_name: string) => {
             if (objs.properties?.encounter_zone) {
                 //creates encounter zones
-                objs.objectsData.forEach(this_obj => {
+                objs.objectsData.forEach((this_obj: Phaser.TilemapObject) => {
                     const zone = new Phaser.Rectangle(
                         this_obj.x | 0,
                         this_obj.y | 0,
@@ -1538,7 +1561,7 @@ export class Map {
                 return objs.properties.layer_index;
             } else if (objs.properties?.bounding_box) {
                 //checks if this layer has bounding boxes
-                objs.objectsData.forEach(this_obj => {
+                objs.objectsData.forEach((this_obj: Phaser.TilemapObject) => {
                     const bounding_box = new Phaser.Rectangle(
                         this_obj.x | 0,
                         this_obj.y | 0,
@@ -1553,7 +1576,7 @@ export class Map {
                 return layer_name;
             } else if (objs.properties?.bgm_regions) {
                 //check for bgm regions. When the hero is inside these regions, a list of bgms are executed.
-                objs.objectsData.forEach(this_obj => {
+                objs.objectsData.forEach((this_obj: Phaser.TilemapObject) => {
                     const bgm_rectangle = new Phaser.Rectangle(
                         this_obj.x | 0,
                         this_obj.y | 0,
@@ -1777,7 +1800,7 @@ export class Map {
                     },
                     game_event_origin.MISC
                 ) as BattleEvent;
-                let get_djinn_fire_event;
+                let get_djinn_fire_event: ReturnType<Map["get_djinn_on_world_map"]>;
                 event.assign_before_fade_finish_callback((victory, all_party_fled) => {
                     if (victory && !all_party_fled) {
                         if (this.data.dbs.enemies_parties_db[party].djinn) {

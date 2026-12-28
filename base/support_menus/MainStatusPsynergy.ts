@@ -224,7 +224,7 @@ export class MainStatusPsynergy extends StatusComponent {
 
         const sorted_abilities = field_psy.concat(battle_psy);
 
-        let page_abilities = [];
+        let page_abilities: Ability[] = [];
         this.ability_pages = [];
 
         let count = 0;

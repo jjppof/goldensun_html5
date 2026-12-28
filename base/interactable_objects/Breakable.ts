@@ -2,6 +2,8 @@ import {ControllableChar} from "../ControllableChar";
 import {degree30, degree60} from "../magic_numbers";
 import {base_actions, get_centered_pos_in_px} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
+import {SnapshotData} from "../Snapshot";
+import {GoldenSun} from "../GoldenSun";
 
 /**
  * An interactable object that can be broken by a ControllableChar when jumping on it.
@@ -17,37 +19,37 @@ export class Breakable extends InteractableObjects {
     private _two_level_broken: boolean;
 
     constructor(
-        game,
-        data,
-        key_name,
-        map_index,
-        x,
-        y,
-        storage_keys,
-        allowed_tiles,
-        base_collision_layer,
-        not_allowed_tiles,
-        object_drop_tiles,
-        anchor_x,
-        anchor_y,
-        scale_x,
-        scale_y,
-        block_climb_collision_layer_shift,
-        events_info,
-        enable,
-        entangled_by_bush,
-        toggle_enable_events,
-        label,
-        allow_jumping_over_it,
-        allow_jumping_through_it,
-        psynergies_info,
-        has_shadow,
-        animation,
-        action,
-        snapshot_info,
-        affected_by_reveal,
-        active,
-        visible
+        game: Phaser.Game,
+        data: GoldenSun,
+        key_name: string,
+        map_index: number,
+        x: number,
+        y: number,
+        storage_keys: InteractableObjects["storage_keys"],
+        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
+        base_collision_layer: number,
+        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
+        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
+        anchor_x: number,
+        anchor_y: number,
+        scale_x: number,
+        scale_y: number,
+        block_climb_collision_layer_shift: number,
+        events_info: InteractableObjects["tile_events_info"],
+        enable: boolean,
+        entangled_by_bush: boolean,
+        toggle_enable_events: {event: any; on_enable: boolean}[],
+        label: string,
+        allow_jumping_over_it: boolean,
+        allow_jumping_through_it: boolean,
+        psynergies_info: InteractableObjects["_psynergies_info"],
+        has_shadow: boolean,
+        animation: string,
+        action: string,
+        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
+        affected_by_reveal: boolean,
+        active: boolean,
+        visible: boolean
     ) {
         super(
             game,
@@ -164,8 +166,8 @@ export class Breakable extends InteractableObjects {
             char.update_shadow();
         });
 
-        let resolve_dust;
-        const dust_promise = new Promise(resolve => (resolve_dust = resolve));
+        let resolve_dust: () => void;
+        const dust_promise = new Promise<void>(resolve => (resolve_dust = resolve));
         const timer = this.game.time.events.add(300, async () => {
             this.sprite.visible = false;
             this._two_level_broken = true;
@@ -215,8 +217,8 @@ export class Breakable extends InteractableObjects {
             );
             dust_sprite_base.setAnimation(dust_sprite, Breakable.DUST_KEY);
             const animation_key = dust_sprite_base.getAnimationKey(Breakable.DUST_KEY, "spread");
-            let resolve_func;
-            promises[i] = new Promise(resolve => (resolve_func = resolve));
+            let resolve_func: () => void;
+            promises[i] = new Promise<void>(resolve => (resolve_func = resolve));
             dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(() => {
                 dust_sprite.destroy();
                 resolve_func();
@@ -260,8 +262,8 @@ export class Breakable extends InteractableObjects {
             sprites[i] = dust_sprite;
             dust_sprite_base.setAnimation(dust_sprite, Breakable.DUST_KEY);
             const animation_key = dust_sprite_base.getAnimationKey(Breakable.DUST_KEY, "spread");
-            let resolve_func;
-            promises[i] = new Promise(resolve => (resolve_func = resolve));
+            let resolve_func: () => void;
+            promises[i] = new Promise<void>(resolve => (resolve_func = resolve));
             dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(() => {
                 dust_sprite.destroy();
                 resolve_func();

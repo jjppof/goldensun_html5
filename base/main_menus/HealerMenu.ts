@@ -66,7 +66,7 @@ const dialog_msgs = {
         `Reviving ${char} requires a donation of ${price} coins. OK?`,
     [DialogTypes.NO_COIN_REVIVE]: "I'm sorry, but you must be able to pay the donation.",
     [DialogTypes.ACCEPT_REVIVE]: "Then I call upon my healing powers.",
-    [DialogTypes.SUCCESS_REVIVE]: char => `${char} has been revived!`,
+    [DialogTypes.SUCCESS_REVIVE]: (char: string) => `${char} has been revived!`,
 
     [DialogTypes.POISON_INIT]: "Hmm, so you need an antidote to poison or deadly poison?",
     [DialogTypes.NO_POISON]: "Fear not! None of your companions has been poisoned!",
@@ -75,7 +75,7 @@ const dialog_msgs = {
         `I require a donation of ${price} coins to cure ${char}, OK?`,
     [DialogTypes.NO_COIN_POISON]: "You cannot cover the required donation, so I cannot provide a cure.",
     [DialogTypes.ACCEPT_POISON]: "I shall apply the cure.",
-    [DialogTypes.SUCCESS_POISON]: char => `The poison has left ${char}.`,
+    [DialogTypes.SUCCESS_POISON]: (char: string) => `The poison has left ${char}.`,
 
     [DialogTypes.HAUNT_INIT]: "You wish me to drive evil spirits away?",
     [DialogTypes.NO_HAUNT]: "Fear not! None of your companions is being haunted!",
@@ -84,7 +84,7 @@ const dialog_msgs = {
         `A donation of ${price} coins is needed to drive spirits from ${char}.`,
     [DialogTypes.NO_COIN_HAUNT]: "You cannot cover the required donation, so I cannot aid you.",
     [DialogTypes.ACCEPT_HAUNT]: "Then I shall drive the spirits away.",
-    [DialogTypes.SUCCESS_HAUNT]: char => `The spirits no longer haunt ${char}.`,
+    [DialogTypes.SUCCESS_HAUNT]: (char: string) => `The spirits no longer haunt ${char}.`,
 
     [DialogTypes.CURSE_INIT]: "Hmm, so you wish to have the cursed equipment removed, do you?",
     [DialogTypes.NO_CURSE]: "Fear not! None of your companions has any cursed gear!",
@@ -93,7 +93,7 @@ const dialog_msgs = {
         `Donate ${price} coins for me to remove ${char}${char.endsWith("s") ? "'" : "'s"} curse.`,
     [DialogTypes.NO_COIN_CURSE]: "You cannot cover the required donation, so I cannot aid you.",
     [DialogTypes.ACCEPT_CURSE]: "Then I shall remove the curse.",
-    [DialogTypes.SUCCESS_CURSE]: char => `The curse has been removed from ${char}.`,
+    [DialogTypes.SUCCESS_CURSE]: (char: string) => `The curse has been removed from ${char}.`,
 };
 
 const status_dialogs_map = {

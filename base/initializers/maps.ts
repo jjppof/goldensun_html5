@@ -1,12 +1,12 @@
-import {SnapshotData} from "Snapshot";
+import {SnapshotData} from "../Snapshot";
 import {GoldenSun} from "../GoldenSun";
-import {Map} from "../Map";
+import {Map, MapData} from "../Map";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_maps(
     game: Phaser.Game,
     data: GoldenSun,
-    maps_db: any,
+    maps_db: MapData[],
     snapshot: SnapshotData,
     load_promise_resolve: () => void
 ) {

@@ -1,6 +1,12 @@
 import {GoldenSun} from "../GoldenSun";
 
-export function initialize_bgm_data(game: Phaser.Game, data: GoldenSun, bgm_db: any) {
+/** An entry of bgm_db.json. */
+export type BgmData = {
+    key: string;
+    path: string;
+};
+
+export function initialize_bgm_data(game: Phaser.Game, data: GoldenSun, bgm_db: BgmData[]) {
     for (let bgm_data of bgm_db) {
         game.load.audio(bgm_data.key, [bgm_data.path]);
     }

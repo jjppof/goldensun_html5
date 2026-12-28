@@ -1,5 +1,5 @@
 import * as numbers from "./magic_numbers";
-import {elements, ordered_elements} from "./utils";
+import {BasicElement, elements, ordered_elements} from "./utils";
 import * as _ from "lodash";
 import {MainChar} from "./MainChar";
 import {Summon} from "./Summon";
@@ -19,11 +19,26 @@ export const djinn_font_colors: {[status in djinn_status]?: number} = {
     [djinn_status.SET]: numbers.DEFAULT_FONT_COLOR,
 };
 
+/** An entry of djinni_db.json. */
+export type DjinnData = {
+    key_name: string;
+    name: string;
+    description: string;
+    element: BasicElement;
+    ability_key_name: string;
+    hp_boost: number;
+    pp_boost: number;
+    atk_boost: number;
+    def_boost: number;
+    agi_boost: number;
+    luk_boost: number;
+};
+
 export class Djinn {
     public key_name: string;
     public name: string;
     public description: string;
-    public element: elements;
+    public element: BasicElement;
     public ability_key_name: string;
     public boost_stats: {[main_stat in main_stats]?: number};
     public status: djinn_status;
@@ -34,18 +49,18 @@ export class Djinn {
     public static djinn_in_recover: string[] = [];
 
     constructor(
-        key_name,
-        name,
-        description,
-        element,
-        ability_key_name,
-        hp_boost,
-        pp_boost,
-        atk_boost,
-        def_boost,
-        agi_boost,
-        luk_boost,
-        index
+        key_name: string,
+        name: string,
+        description: string,
+        element: BasicElement,
+        ability_key_name: string,
+        hp_boost: number,
+        pp_boost: number,
+        atk_boost: number,
+        def_boost: number,
+        agi_boost: number,
+        luk_boost: number,
+        index: number
     ) {
         this.key_name = key_name;
         this.name = name;
@@ -89,7 +104,7 @@ export class Djinn {
         return `${element}_djinn`;
     }
 
-    static has_standby_djinn(djinni_list, members) {
+    static has_standby_djinn(djinni_list: GameInfo["djinni_list"], members: MainChar[]) {
         return _.some(
             members
                 .map(char => char.djinni)

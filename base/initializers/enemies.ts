@@ -1,17 +1,18 @@
 import {GoldenSun} from "../GoldenSun";
-import {SpriteBase} from "../SpriteBase";
+import {EnemyData} from "../Enemy";
+import {ActionData, SpriteBase} from "../SpriteBase";
 import {base_actions} from "../utils";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_enemies(
     game: Phaser.Game,
     data: GoldenSun,
-    enemies_db: any,
+    enemies_db: EnemyData[],
     load_promise_resolve: () => void
 ) {
     const enemies_list: GameInfo["enemies_list"] = {};
     for (let i = 0; i < enemies_db.length; ++i) {
-        const info = {
+        const info: GameInfo["enemies_list"][string] = {
             data: enemies_db[i],
             sprite_base: null,
         };
@@ -19,13 +20,13 @@ export function initialize_enemies(
 
         const battle_spritesheet = info.data.battle_spritesheet;
         if (battle_spritesheet !== undefined) {
-            let action;
+            let action: ActionData;
             if (typeof battle_spritesheet !== "string") {
                 action = battle_spritesheet;
             } else {
                 const alias = enemies_db.find(dt => dt.key_name === battle_spritesheet);
                 if (alias) {
-                    action = alias.battle_spritesheet;
+                    action = alias.battle_spritesheet as ActionData;
                 }
             }
             if (action) {

@@ -17,6 +17,8 @@ import {Map} from "./Map";
 import * as numbers from "./magic_numbers";
 import * as _ from "lodash";
 import {SnapshotData} from "./Snapshot";
+import {GoldenSun} from "./GoldenSun";
+import {ActionData} from "./SpriteBase";
 
 export enum npc_movement_types {
     IDLE = "idle",
@@ -31,6 +33,41 @@ export enum npc_types {
     SPRITE = "sprite",
     HEALER = "healer",
 }
+
+/** An entry of npc_db.json. The properties set in the map override most of these ones. */
+export type NPCData = {
+    key_name: string;
+    actions?: {[action_key: string]: ActionData};
+    action_aliases?: {[alias: string]: string};
+    initial_action?: string;
+    interaction_pattern?: interaction_patterns;
+    voice_key?: string;
+    avatar?: string;
+    anchor_x?: number;
+    anchor_y?: number;
+    scale_x?: number;
+    scale_y?: number;
+    ignore_world_map_scale?: boolean;
+    no_shadow?: boolean;
+    /** The image key name of the shadow. */
+    shadow_key?: string;
+    shadow_anchor_x?: number;
+    shadow_anchor_y?: number;
+    body_radius?: number;
+    collision_body_bevel?: number;
+    ignore_physics?: boolean;
+    allow_physics_in_world_map?: boolean;
+    talk_range?: number;
+    walk_speed?: number;
+    dash_speed?: number;
+    climb_speed?: number;
+    max_distance?: number;
+    step_duration?: number;
+    wait_duration?: number;
+    base_step?: number;
+    step_max_variation?: number;
+    move_freely_in_event?: boolean;
+};
 
 /** The NPC class. */
 export class NPC extends ControllableChar {
@@ -124,60 +161,60 @@ export class NPC extends ControllableChar {
     public movement_type: npc_movement_types;
 
     constructor(
-        game,
-        data,
-        key_name,
-        label,
-        map_index,
-        active,
-        initial_x,
-        initial_y,
-        storage_keys,
-        initial_action,
-        initial_animation,
-        enable_footsteps,
-        walk_speed,
-        dash_speed,
-        climb_speed,
-        npc_type,
-        movement_type,
-        message,
-        thought_message,
-        back_interaction_message,
-        allow_only_front_interaction,
-        avatar,
-        shop_key,
-        inn_key,
-        healer_key,
-        base_collision_layer,
-        talk_range,
-        events_info,
-        no_shadow,
-        ignore_world_map_scale,
-        anchor_x,
-        anchor_y,
-        scale_x,
-        scale_y,
-        interaction_pattern,
-        affected_by_reveal,
-        sprite_misc_db_key,
-        ignore_physics,
-        allow_physics_in_world_map,
-        body_radius,
-        visible,
-        voice_key,
-        max_distance,
-        step_duration,
-        wait_duration,
-        base_step,
-        step_max_variation,
-        move_freely_in_event,
-        allow_interaction_when_inactive,
-        after_psynergy_cast_events,
-        force_char_stop_in_event,
-        force_idle_action_in_event,
-        custom_movement,
-        loop_custom_move
+        game: Phaser.Game,
+        data: GoldenSun,
+        key_name: string,
+        label: string,
+        map_index: number,
+        active: boolean,
+        initial_x: number,
+        initial_y: number,
+        storage_keys: NPC["storage_keys"],
+        initial_action: string,
+        initial_animation: string,
+        enable_footsteps: boolean,
+        walk_speed: number,
+        dash_speed: number,
+        climb_speed: number,
+        npc_type: npc_types,
+        movement_type: npc_movement_types,
+        message: string,
+        thought_message: string,
+        back_interaction_message: string,
+        allow_only_front_interaction: boolean,
+        avatar: string,
+        shop_key: string,
+        inn_key: string,
+        healer_key: string,
+        base_collision_layer: number,
+        talk_range: number,
+        events_info: any[],
+        no_shadow: boolean,
+        ignore_world_map_scale: boolean,
+        anchor_x: number,
+        anchor_y: number,
+        scale_x: number,
+        scale_y: number,
+        interaction_pattern: interaction_patterns,
+        affected_by_reveal: boolean,
+        sprite_misc_db_key: string,
+        ignore_physics: boolean,
+        allow_physics_in_world_map: boolean,
+        body_radius: number,
+        visible: boolean,
+        voice_key: string,
+        max_distance: number,
+        step_duration: number,
+        wait_duration: number,
+        base_step: number,
+        step_max_variation: number,
+        move_freely_in_event: boolean,
+        allow_interaction_when_inactive: boolean,
+        after_psynergy_cast_events: {[psynergy_key: string]: any[]},
+        force_char_stop_in_event: boolean,
+        force_idle_action_in_event: boolean,
+        custom_movement: NPC["_custom_movements"],
+        loop_custom_move: boolean
     ) {
         super(
             game,
@@ -199,7 +236,7 @@ export class NPC extends ControllableChar {
         );
         this._npc_type = npc_type ?? npc_types.NORMAL;
         if (this.storage_keys.movement_type !== undefined) {
-            movement_type = this.data.storage.get(this.storage_keys.movement_type);
+            movement_type = this.data.storage.get(this.storage_keys.movement_type) as npc_movement_types;
         }
         this.movement_type = movement_type ?? npc_movement_types.IDLE;
         this._custom_movements = custom_movement ?? [];
@@ -207,7 +244,7 @@ export class NPC extends ControllableChar {
             this.movement_type = npc_movement_types.IDLE;
         }
         if (this.storage_keys.move_freely_in_event !== undefined) {
-            move_freely_in_event = this.data.storage.get(this.storage_keys.move_freely_in_event);
+            move_freely_in_event = this.data.storage.get(this.storage_keys.move_freely_in_event) as boolean;
         }
         this.move_freely_in_event = move_freely_in_event ?? false;
         this._message = message ?? "";
@@ -220,7 +257,7 @@ export class NPC extends ControllableChar {
         this._inn_key = inn_key;
         this._healer_key = healer_key;
         if (this.storage_keys.base_collision_layer !== undefined) {
-            base_collision_layer = this.data.storage.get(this.storage_keys.base_collision_layer);
+            base_collision_layer = this.data.storage.get(this.storage_keys.base_collision_layer) as number;
         }
         this._base_collision_layer = base_collision_layer ?? 0;
         this._talk_range = talk_range ?? NPC.NPC_TALK_RANGE;
@@ -231,20 +268,20 @@ export class NPC extends ControllableChar {
         this.scale_x = scale_x;
         this.scale_y = scale_y;
         if (this.storage_keys.interaction_pattern !== undefined) {
-            interaction_pattern = this.data.storage.get(this.storage_keys.interaction_pattern);
+            interaction_pattern = this.data.storage.get(this.storage_keys.interaction_pattern) as interaction_patterns;
         }
         this._interaction_pattern = interaction_pattern ?? interaction_patterns.NO_INTERACTION;
         if (this.storage_keys.affected_by_reveal !== undefined) {
-            affected_by_reveal = this.data.storage.get(this.storage_keys.affected_by_reveal);
+            affected_by_reveal = this.data.storage.get(this.storage_keys.affected_by_reveal) as boolean;
         }
         this._affected_by_reveal = affected_by_reveal ?? false;
         if (this.storage_keys.visible !== undefined) {
-            visible = this.data.storage.get(this.storage_keys.visible);
+            visible = this.data.storage.get(this.storage_keys.visible) as boolean;
         }
         this.initially_visible = visible ?? true;
         this._ignore_physics = ignore_physics ?? false;
         this._allow_physics_in_world_map = allow_physics_in_world_map ?? false;
-        this._body_radius = body_radius ?? false;
+        this._body_radius = body_radius ?? 0;
         this._events = [];
         this._after_psynergy_cast_events = {};
         this.set_events(events_info ?? [], after_psynergy_cast_events);
@@ -445,7 +482,7 @@ export class NPC extends ControllableChar {
      * @param events_info the events info json.
      * @param after_psynergy_cast_events the after psynergy cast events info json.
      */
-    private set_events(events_info: any[], after_psynergy_cast_events: any) {
+    private set_events(events_info: any[], after_psynergy_cast_events: {[psynergy_key: string]: any[]}) {
         for (let i = 0; i < events_info.length; ++i) {
             const event = this.data.game_event_manager.get_event_instance(events_info[i], game_event_origin.NPC, this);
             this.events.push(event);
@@ -709,7 +746,7 @@ export class NPC extends ControllableChar {
      * @param flip_direction If true, this function will try to find directions in the opposite direction.
      * @returns Returns true if a direction to move was found.
      */
-    private update_random_walk(flip_direction: boolean = false) {
+    private update_random_walk(flip_direction: boolean = false): boolean {
         if (
             flip_direction ||
             get_sqr_distance(this.x, this._initial_x, this.y, this._initial_y) <= Math.pow(this._max_distance, 2)

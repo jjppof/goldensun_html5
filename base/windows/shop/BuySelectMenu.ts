@@ -180,15 +180,15 @@ export class BuySelectMenu {
     Input: text [string] - Price of the item
            index [number] - Line index of the item*/
     set_text(text: string, index: number) {
-        let dead_texts = this.text_group.children.filter((t: Phaser.BitmapText) => {
+        let dead_texts = this.text_group.children.filter((t: Phaser.BitmapText): t is Phaser.BitmapText => {
             return t.alive === false && t.tint !== 0;
         });
-        let dead_shadows = this.text_group.children.filter((s: Phaser.BitmapText) => {
+        let dead_shadows = this.text_group.children.filter((s: Phaser.BitmapText): s is Phaser.BitmapText => {
             return s.alive === false && s.tint === 0;
         });
 
-        let sprite = null;
-        let shadow = null;
+        let sprite: Phaser.BitmapText = null;
+        let shadow: Phaser.BitmapText = null;
 
         if (dead_texts.length > 0 && dead_shadows.length > 0) {
             (dead_texts[0] as Phaser.BitmapText).text = text;

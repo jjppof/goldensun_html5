@@ -36,11 +36,11 @@ export const DELUSION_MISS_CHANCE = 66 / 100;
 export const DEATH_CURSE_TURNS_COUNT = 7;
 
 export class BattleFormulas {
-    static player_turn_speed(agility, priority_move = false, multi_turn = false) {
+    static player_turn_speed(agility: number, priority_move = false, multi_turn = false) {
         return (agility + ((agility * _.random(0, 65535)) >> 20)) * (multi_turn ? 0.5 : 1) + (priority_move ? 1e4 : 0);
     }
 
-    static enemy_turn_speed(agility, turn_number, turn_quantity, priority_move = false) {
+    static enemy_turn_speed(agility: number, turn_number: number, turn_quantity: number, priority_move = false) {
         const priority = priority_move ? 1e4 : 0;
         if (turn_number === 1) {
             return agility + priority;
@@ -69,12 +69,12 @@ export class BattleFormulas {
         return (agility >> 1) + priority;
     }
 
-    static base_damage(caster, target) {
+    static base_damage(caster: Player, target: Player) {
         const relative_atk = caster.atk - target.def;
         return (relative_atk < 0 ? 0 : relative_atk) / 2.0;
     }
 
-    static special_physical_attack(caster, target, mult_mod, add_mod) {
+    static special_physical_attack(caster: Player, target: Player, mult_mod: number, add_mod: number) {
         return this.base_damage(caster, target) * mult_mod + add_mod;
     }
 
@@ -91,18 +91,18 @@ export class BattleFormulas {
         return 1 + relative_power / (is_psynergy ? 200.0 : 400.0);
     }
 
-    static physical_attack(caster, target, mult_mod, add_mod, element) {
+    static physical_attack(caster: Player, target: Player, mult_mod: number, add_mod: number, element: elements) {
         return (
             this.special_physical_attack(caster, target, mult_mod, add_mod) *
             this.power_multiplier(caster, target, element, false)
         );
     }
 
-    static psynergy_damage(caster, target, power, element) {
+    static psynergy_damage(caster: Player, target: Player, power: number, element: elements) {
         return power + this.power_multiplier(caster, target, element, true);
     }
 
-    static item_damage(target, power, element) {
+    static item_damage(target: Player, power: number, element: elements) {
         return power + this.power_multiplier(undefined, target, element, true);
     }
 
@@ -114,7 +114,7 @@ export class BattleFormulas {
         return (power * caster_power) / 100.0;
     }
 
-    static summon_damage(target, power, djinni_used) {
+    static summon_damage(target: Player, power: number, djinni_used: number) {
         return power + target.max_hp * djinni_used * 0.03;
     }
 
@@ -139,7 +139,7 @@ export class BattleFormulas {
         return (player.luk * 3 - turn_number * 5 + base_chance * 100) * 655 >= _.random(0, 0xffff);
     }
 
-    static battle_poison_damage(player, poison_type) {
+    static battle_poison_damage(player: Player, poison_type: permanent_status) {
         let poison_factor = 0;
         switch (poison_type) {
             case permanent_status.POISON:
@@ -152,7 +152,7 @@ export class BattleFormulas {
         return ((poison_factor * player.max_hp) / 10) | 0;
     }
 
-    static summon_power(djinn_number) {
+    static summon_power(djinn_number: number) {
         djinn_number = _.clamp(djinn_number, 0, 4);
         return (djinn_number * djinn_number + djinn_number) * 5;
     }

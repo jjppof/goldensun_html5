@@ -1,10 +1,11 @@
 import {GoldenSun} from "../GoldenSun";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_misc_battle_anim_recipes(
     game: Phaser.Game,
     data: GoldenSun,
-    misc_battle_animations_db: any,
+    misc_battle_animations_db: Databases["misc_battle_animations_db"],
     load_promise_resolve: () => void
 ) {
     const misc_battle_animations_recipes: GameInfo["misc_battle_animations_recipes"] = {};

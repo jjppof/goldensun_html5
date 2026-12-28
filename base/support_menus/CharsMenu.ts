@@ -3,7 +3,7 @@ import * as utils from "../utils";
 import {GoldenSun} from "../GoldenSun";
 import {Button} from "../XGamepad";
 import {MainChar} from "../MainChar";
-import {CursorManager, PointVariants} from "../utils/CursorManager";
+import {CursorManager, PointVariants, TweenConfig} from "../utils/CursorManager";
 import {Control} from "../utils/ControlManager";
 import {permanent_status} from "../Player";
 
@@ -444,7 +444,7 @@ export class CharsMenu {
 
         let cursor_x = 0;
         let cursor_y = 0;
-        let tween_config = {type: null, variant: null};
+        let tween_config: TweenConfig = {type: null, variant: null};
 
         if (this.mode === CharsMenuModes.SHOP) {
             cursor_x = CURSOR_X + pos * GAP_SIZE;

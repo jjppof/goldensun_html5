@@ -19,7 +19,7 @@ export class FieldPsynergyWindow {
     public window: Window;
     public text_obj: TextObj;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.window = new Window(this.game, POS_X, POS_Y, BASE_WIDTH, BASE_HEIGHT);
@@ -38,7 +38,7 @@ export class FieldPsynergyWindow {
 
     Input: text [string] - The psynergy name to show
            callback [function] - Callback function (Optional)*/
-    open(text, callback?) {
+    open(text: string, callback?: () => void) {
         this.window.send_to_front();
         this.window.update_text(text, this.text_obj);
         this.window.update_size({width: BASE_WIDTH + this.text_obj.text.width, height: BASE_HEIGHT});
@@ -57,7 +57,7 @@ export class FieldPsynergyWindow {
     /*Closes the window
 
     Input: callback [function] - Callback function (Optional)*/
-    close(callback?) {
+    close(callback?: () => void) {
         this.window.close(() => {
             if (callback !== undefined) {
                 callback();

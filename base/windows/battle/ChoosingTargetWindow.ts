@@ -62,7 +62,7 @@ export class ChoosingTargetWindow {
     public width: number;
     public x: number;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.base_window = new Window(this.game, 0, BASE_WIN_Y, 0, BASE_WIN_HEIGHT);
@@ -145,7 +145,14 @@ export class ChoosingTargetWindow {
         }
     }
 
-    open(action, ability_name, element, ability_key_name, quantities, item_obj) {
+    open(
+        action: string,
+        ability_name: string,
+        element: elements,
+        ability_key_name: string,
+        quantities: number[],
+        item_obj: ItemSlot
+    ) {
         this.action = action;
         this.ability_name = ability_name;
         this.element = element;

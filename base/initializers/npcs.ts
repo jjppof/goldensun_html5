@@ -1,11 +1,12 @@
 import {GoldenSun} from "../GoldenSun";
 import {SpriteBase} from "../SpriteBase";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_npcs_data(
     game: Phaser.Game,
     data: GoldenSun,
-    npc_db: any,
+    npc_db: Databases["npc_db"],
     load_promise_resolve: () => void
 ) {
     const npc_sprite_base_list: GameInfo["npcs_sprite_base_list"] = {};

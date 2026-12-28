@@ -31,7 +31,7 @@ export class AbilityGetWithItemWindow {
     public item: Item;
     public item_obj: ItemSlot;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.char = null;
@@ -82,7 +82,7 @@ export class AbilityGetWithItemWindow {
         this.avatar = this.avatar_group.create(0, 0, "avatars", this.char.key_name);
     }
 
-    open(char, item, item_obj, callback?) {
+    open(char: MainChar, item: Item, item_obj: ItemSlot, callback?: () => void) {
         this.char = char;
         this.item = item;
         this.item_obj = item_obj;
@@ -95,7 +95,7 @@ export class AbilityGetWithItemWindow {
         }, false);
     }
 
-    close(callback?) {
+    close(callback?: () => void) {
         this.base_window.close(() => {
             this.window_open = false;
             if (callback !== undefined) {

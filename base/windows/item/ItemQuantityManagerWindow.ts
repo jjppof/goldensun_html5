@@ -62,7 +62,7 @@ export class ItemQuantityManagerWindow {
     public dest_item_obj: ItemSlot;
     public dest_char_name: TextObj;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.item_obj = null;
@@ -127,7 +127,7 @@ export class ItemQuantityManagerWindow {
         this.item_counter.advance_step(-1);
     }
 
-    on_change(quantity) {
+    on_change(quantity: number) {
         this.choosen_quantity = quantity;
         this.base_window.update_text(this.choosen_quantity.toString(), this.to_remove_count);
         this.base_window.update_text(

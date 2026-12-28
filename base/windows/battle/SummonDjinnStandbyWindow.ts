@@ -1,5 +1,6 @@
 import {TextObj, Window} from "../../Window";
 import {ordered_elements} from "../../utils";
+import {Summon} from "../../Summon";
 
 const BASE_WIN_X = 160;
 const BASE_WIN_Y = 64;
@@ -24,7 +25,7 @@ export class SummonDjinnStandbyWindow {
     public timers: {[element: string]: Phaser.Timer};
     public window_open: boolean;
 
-    constructor(game) {
+    constructor(game: Phaser.Game) {
         this.game = game;
         this.base_window = new Window(this.game, BASE_WIN_X, BASE_WIN_Y, BASE_WIN_WIDTH, BASE_WIN_HEIGHT);
         this.texts = {};
@@ -56,7 +57,7 @@ export class SummonDjinnStandbyWindow {
         this.window_open = false;
     }
 
-    blink(element, sprite) {
+    blink(element: string, sprite: Phaser.Graphics) {
         this.timers[element] = this.game.time.create(false);
         this.timers[element].loop(150, () => {
             sprite.visible = !sprite.visible;
@@ -64,7 +65,7 @@ export class SummonDjinnStandbyWindow {
         this.timers[element].start();
     }
 
-    set_numbers(requirements) {
+    set_numbers(requirements: Summon["requirements"]) {
         for (let element in requirements) {
             const djinn_number = requirements[element];
             if (this.timers[element]) {

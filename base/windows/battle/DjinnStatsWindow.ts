@@ -39,7 +39,7 @@ export class DjinnStatsWindow {
     public next_djinni_status: djinn_status;
     public djinn: Djinn;
 
-    constructor(game, data) {
+    constructor(game: Phaser.Game, data: GoldenSun) {
         this.game = game;
         this.data = data;
         this.base_window = new Window(this.game, BASE_WIN_X, BASE_WIN_Y, BASE_WIN_WIDTH, BASE_WIN_HEIGHT);
@@ -124,14 +124,14 @@ export class DjinnStatsWindow {
         }
     }
 
-    set_djinn(djinn, next_djinni_status) {
+    set_djinn(djinn: Djinn, next_djinni_status: djinn_status) {
         this.djinn = djinn;
         this.next_djinni_status = next_djinni_status;
         this.hide_arrows();
         this.set_stats();
     }
 
-    open(char) {
+    open(char: MainChar) {
         this.char = char;
         this.djinn = null;
         this.next_djinni_status = null;

@@ -221,7 +221,7 @@ export class BattleStatusPsynergy extends StatusComponent {
     private update_abilities() {
         const all_abilities = this.selected_char.abilities;
 
-        let page_abilities = [];
+        let page_abilities: Ability[] = [];
         this.battle_abilities = [];
 
         let count = 0;

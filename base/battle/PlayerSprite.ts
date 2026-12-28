@@ -402,8 +402,8 @@ export class PlayerSprite {
 
         bmd.shiftHSL(null, -1.0, null);
 
-        let resolve_promise;
-        const promise = new Promise(resolve => (resolve_promise = resolve));
+        let resolve_promise: () => void;
+        const promise = new Promise<void>(resolve => (resolve_promise = resolve));
 
         const sections_number = 13;
         const section_size = (bmd.pixels.length / sections_number) | 0;

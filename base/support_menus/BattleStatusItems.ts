@@ -200,7 +200,7 @@ export class BattleStatusItems extends StatusComponent {
         const all_items = [...this.selected_char.items];
 
         this.char_items = [];
-        let sorted_items = [];
+        let sorted_items: ItemSlot[] = [];
 
         all_items.forEach((item_slot, index) => {
             const item = this.data.info.items_list[item_slot.key_name];
@@ -209,7 +209,7 @@ export class BattleStatusItems extends StatusComponent {
             }
         });
 
-        let page_items = [];
+        let page_items: ItemSlot[] = [];
         let count = 0;
 
         sorted_items = sorted_items.concat(all_items);

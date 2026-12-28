@@ -24,7 +24,9 @@ import {initialize_cast_recipes} from "./cast_recipes";
 import {initialize_misc_battle_anim_recipes} from "./misc_battle_anim_recipes";
 import {ShopItem, Shop} from "../main_menus/ShopMenu";
 import {Button} from "../XGamepad";
-import {Inn} from "main_menus/InnMenu";
+import {Inn} from "../main_menus/InnMenu";
+import {EnemyData} from "../Enemy";
+import {BattleAnimationRecipe} from "../battle/BattleAnimation";
 
 export type PartyData = {
     members: MainChar[];
@@ -62,7 +64,7 @@ export type GameInfo = {
     classes_list: {[class_key: string]: Classes};
     enemies_list: {
         [enemy_key: string]: {
-            data: any;
+            data: EnemyData;
             sprite_base: SpriteBase;
         };
     };
@@ -78,8 +80,8 @@ export type GameInfo = {
     inn_list: {[inn_id: string]: Inn};
     summons_list: {[summon_key: string]: Summon};
     field_abilities_list: {[field_psynergy_key: string]: FieldAbilities};
-    abilities_cast_recipes: {[ability_cast_key: string]: any};
-    misc_battle_animations_recipes: {[misc_battle_anim_key: string]: any};
+    abilities_cast_recipes: {[ability_cast_key: string]: BattleAnimationRecipe};
+    misc_battle_animations_recipes: {[misc_battle_anim_key: string]: BattleAnimationRecipe};
 };
 
 export async function initialize_game_data(game: Phaser.Game, data: GoldenSun) {

@@ -1,11 +1,19 @@
 import {GoldenSun} from "../GoldenSun";
-import {SpriteBase} from "../SpriteBase";
+import {ActionData, SpriteBase} from "../SpriteBase";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
+
+/** An entry of misc_animations_db.json. */
+export type MiscAnimationData = {
+    key_name: string;
+    actions: {[action_key: string]: ActionData};
+    initial_animation?: string;
+};
 
 export function initialize_misc_data(
     game: Phaser.Game,
     data: GoldenSun,
-    misc_db: any,
+    misc_db: Databases["misc_animations_db"],
     load_promise_resolve: () => void
 ) {
     const misc_sprite_base_list: GameInfo["misc_sprite_base_list"] = {};

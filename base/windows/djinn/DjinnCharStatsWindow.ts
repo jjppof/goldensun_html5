@@ -68,7 +68,7 @@ export class DjinnCharStatsWindow {
     public next_djinni_status: djinn_status[];
     public action: djinn_actions;
 
-    constructor(game, win_x = 0) {
+    constructor(game: Phaser.Game, win_x = 0) {
         this.game = game;
 
         this.window_open = false;

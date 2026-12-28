@@ -1,21 +1,60 @@
 import {Player, fighter_types, main_stats, elemental_stats} from "./Player";
-import {ordered_elements} from "./utils";
+import {ElementalValues, ordered_elements} from "./utils";
 import * as _ from "lodash";
 import * as numbers from "./magic_numbers";
 import {effect_types} from "./Effect";
-import {Classes} from "./Classes";
+import {Classes, Vulnerability} from "./Classes";
+import {ActionData} from "./SpriteBase";
 import {GoldenSun} from "GoldenSun";
 
-export class Enemy extends Player {
-    public items: {
+/** An entry of enemies_db.json. */
+export type EnemyData = {
+    key_name: string;
+    name: string;
+    /** The battle action or the key name of the enemy that has the same one. */
+    battle_spritesheet?: ActionData | string;
+    level: number;
+    turns: number;
+    max_hp: number;
+    max_pp: number;
+    hp_recovery: number;
+    pp_recovery: number;
+    atk: number;
+    def: number;
+    agi: number;
+    luk: number;
+    base_level: ElementalValues;
+    base_power: ElementalValues;
+    base_resist: ElementalValues;
+    items: {
         key_name: string;
         quantity: number;
         use_weight: number;
     }[];
-    public abilities: {
+    abilities: {
         key_name: string;
         use_weight: number;
     }[];
+    coins_reward: number;
+    /** An item key name. Empty if there's no reward. */
+    item_reward: string;
+    item_reward_chance: number;
+    exp_reward: number;
+    battle_scale: number;
+    battle_shadow_key: string;
+    status_sprite_shift?: number;
+    battle_animations_variations?: {[ability_key: string]: string};
+    vulnerabilities?: Vulnerability[];
+    weight_pick_random_ability?: number;
+    weight_recover_ailment?: number;
+    weight_recover_hp?: number;
+    target_weaker_chance?: number;
+    defeat_voice?: string;
+};
+
+export class Enemy extends Player {
+    public items: EnemyData["items"];
+    public abilities: EnemyData["abilities"];
     public coins_reward: number;
     public item_reward: string;
     public item_reward_chance: number;
@@ -31,7 +70,7 @@ export class Enemy extends Player {
     public base_stats: {[main_stat in main_stats]?: number};
     public fled: boolean;
 
-    constructor(data: GoldenSun, enemy_data: any, name: string) {
+    constructor(data: GoldenSun, enemy_data: EnemyData, name: string) {
         super(data, enemy_data.key_name, name ? name : enemy_data.name);
         this.level = enemy_data.level;
         this.turns = enemy_data.turns;
@@ -163,6 +202,6 @@ export class Enemy extends Player {
     }
 }
 
-export function get_enemy_instance(data: GoldenSun, enemy_data: any, suffix: string) {
+export function get_enemy_instance(data: GoldenSun, enemy_data: EnemyData, suffix: string) {
     return new Enemy(data, enemy_data, enemy_data.name + suffix);
 }

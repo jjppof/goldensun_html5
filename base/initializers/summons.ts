@@ -1,9 +1,10 @@
 import {GoldenSun} from "../GoldenSun";
 import {SnapshotData} from "../Snapshot";
-import {Summon} from "../Summon";
+import {Summon, SummonData} from "../Summon";
+import {GameInfo} from "./initialize_info";
 
-export function initialize_summons(data: GoldenSun, summons_db: any, snapshot: SnapshotData) {
-    const summons_list = {};
+export function initialize_summons(data: GoldenSun, summons_db: SummonData[], snapshot: SnapshotData) {
+    const summons_list: GameInfo["summons_list"] = {};
     const snapshot_summons_availability = snapshot?.summons_availability ?? {};
     for (let i = 0; i < summons_db.length; ++i) {
         const summon_data = summons_db[i];

@@ -746,7 +746,7 @@ export abstract class ControllableChar {
         action?: string | base_actions,
         animation?: string,
         start: boolean = true,
-        frame_rate?: number,
+        frame_rate?: number | number[],
         loop?: boolean,
         reset_before_start?: boolean,
         reversed?: boolean
@@ -1584,7 +1584,7 @@ export abstract class ControllableChar {
         } else {
             animation = reverse_directions[this.transition_direction];
         }
-        let frame_rate;
+        let frame_rate: number | number[];
         if (action === base_actions.WALK) {
             if (this.ice_sliding_active) {
                 frame_rate = ControllableChar.SLIDE_ICE_WALK_FRAME_RATE;

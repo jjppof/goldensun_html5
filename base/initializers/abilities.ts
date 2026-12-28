@@ -1,4 +1,4 @@
-import {Ability} from "../Ability";
+import {Ability, AbilityData} from "../Ability";
 import {MoveFieldPsynergy} from "../field_abilities/MoveFieldPsynergy";
 import {FrostFieldPsynergy} from "../field_abilities/FrostFieldPsynergy";
 import {GrowthFieldPsynergy} from "../field_abilities/GrowthFieldPsynergy";
@@ -15,10 +15,20 @@ import {DouseFieldPsynergy} from "../field_abilities/DouseFieldPsynergy";
 import {AvoidFieldPsynergy} from "../field_abilities/AvoidFieldPsynergy";
 import {SandFieldPsynergy} from "../field_abilities/SandFieldPsynergy";
 
+/** An entry of custom_field_psynergies_db.json. */
+export type CustomFieldPsynergyData = {
+    /** The key name of the ability. */
+    key_name: string;
+    /** The path of the script that defines the psynergy class. */
+    script: string;
+    /** The class that extends FieldAbilities. The script must assign it to the global GoldenSun object. */
+    class_name: string;
+};
+
 export function initialize_abilities(
     game: Phaser.Game,
     data: GoldenSun,
-    abilities_db: any,
+    abilities_db: AbilityData[],
     load_promise_resolve: () => void
 ) {
     const abilities_list: GameInfo["abilities_list"] = {};
@@ -68,8 +78,8 @@ export function initialize_abilities(
     return abilities_list;
 }
 
-export function initialize_field_abilities(game, data) {
-    const field_abilities = {
+export function initialize_field_abilities(game: Phaser.Game, data: GoldenSun) {
+    const field_abilities: GameInfo["field_abilities_list"] = {
         move: new MoveFieldPsynergy(game, data),
         frost: new FrostFieldPsynergy(game, data),
         growth: new GrowthFieldPsynergy(game, data),
@@ -91,7 +101,7 @@ export function initialize_field_abilities(game, data) {
     return field_abilities;
 }
 
-export async function load_custom_field_psynergies(game, data) {
+export async function load_custom_field_psynergies(game: Phaser.Game, data: GoldenSun) {
     for (let i = 0; i < data.dbs.custom_field_psynergies_db.length; ++i) {
         const db = data.dbs.custom_field_psynergies_db[i];
         game.load.script(db.key_name, db.script);

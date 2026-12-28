@@ -1,6 +1,6 @@
 import {Window, TextObj} from "../../Window";
 import {item_types} from "../../Item";
-import {effect_operators, effect_types} from "../../Effect";
+import {effect_operators, effect_types, ItemEffectData} from "../../Effect";
 import {GoldenSun} from "../../GoldenSun";
 import {MainChar} from "../../MainChar";
 import {effect_type_stat, main_stats} from "../../Player";
@@ -136,7 +136,7 @@ export class EquipCompare {
            stat [string] - Stat to compare
            current_val [number] - Current value of the stat*/
     compare_items(equipped: string, new_item: string, stat: string, current_val: number) {
-        let eq_effects = {};
+        let eq_effects: {[effect_type: string]: ItemEffectData} = {};
         if (equipped) {
             eq_effects = _.mapKeys(this.data.info.items_list[equipped].effects, effect => effect.type);
         }

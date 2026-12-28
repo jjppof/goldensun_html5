@@ -1,8 +1,9 @@
 import {GoldenSun} from "../GoldenSun";
-import {Djinn} from "../Djinn";
+import {Djinn, DjinnData} from "../Djinn";
+import {GameInfo} from "./initialize_info";
 
-export function initialize_djinni(data: GoldenSun, djinni_db: any) {
-    let djinni_list = {};
+export function initialize_djinni(data: GoldenSun, djinni_db: DjinnData[]) {
+    let djinni_list: GameInfo["djinni_list"] = {};
     for (let i = 0; i < djinni_db.length; ++i) {
         const djinn_data = djinni_db[i];
         if (djinn_data.key_name) {

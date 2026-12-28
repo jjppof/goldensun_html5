@@ -1,4 +1,4 @@
-import {SpriteBase} from "../SpriteBase";
+import {ActionData, SpriteBase} from "../SpriteBase";
 import {IntegerPairKey, TileEvent, event_types} from "../tile_events/TileEvent";
 import * as numbers from "../magic_numbers";
 import * as _ from "lodash";
@@ -35,6 +35,67 @@ export enum interactable_object_event_types {
     CLIMB = "climb",
     ROPE = "rope",
 }
+
+/** An entry of interactable_objects_db.json. The properties set in the map override some of these ones. */
+export type InteractableObjectData = {
+    key_name: string;
+    /** An action can also refer to another one that has the same info. */
+    actions?: {[action_key: string]: ActionData | {same_as: string}};
+    initial_action?: string;
+    anchor_x?: number;
+    anchor_y?: number;
+    scale_x?: number;
+    scale_y?: number;
+    has_shadow?: boolean;
+    send_to_back?: boolean;
+    stop_animation_on_start?: boolean;
+    /** If it's 0, no collision body is created. */
+    body_radius?: number;
+    collision_body_bevel?: number;
+    /** The vertices of the collision body, to be used instead of a body based on "body_radius". */
+    custom_body_polygon?: (number | "sprite_width" | "sprite_height")[][];
+    psynergies_info?: {
+        [psynergy_key: string]: {
+            interaction_type: interactable_object_interaction_types;
+            [psynergy_specific_properties: string]: any;
+        };
+    };
+    pushable?: boolean;
+    rollable?: boolean;
+    breakable?: boolean;
+    is_rope_dock?: boolean;
+    whirlwind_source?: boolean;
+    allow_jumping_over_it?: boolean;
+    allow_jumping_through_it?: boolean;
+    events?: InteractableObjectEventData[];
+};
+
+type ClimbEventData = {
+    /** If true, collision bodies will be created to limit the climbing area. */
+    dynamic?: boolean;
+    collision_tiles_relative_pos?: {x: number; y: number}[];
+    top_event_y_shift?: number;
+};
+
+type RopeEventData = {
+    activation_directions?: string[];
+    walk_over_rope?: boolean;
+    rope_collision_layer?: number;
+    dock_exit_collision_layer?: number;
+    key_name?: string;
+};
+
+/** A tile event that an interactable object creates. The map can override these properties in "events_info". */
+export type InteractableObjectEventData = {
+    active?: boolean;
+    x_shift?: number;
+    y_shift?: number;
+    dont_propagate_affected_by_reveal?: boolean;
+} & (
+    | {type: interactable_object_event_types.JUMP | interactable_object_event_types.JUMP_AROUND}
+    | ({type: interactable_object_event_types.CLIMB} & ClimbEventData)
+    | ({type: interactable_object_event_types.ROPE} & RopeEventData)
+);
 
 export class InteractableObjects {
     private static readonly BUSH_KEY = "bush";
@@ -75,7 +136,7 @@ export class InteractableObjects {
         affected_by_reveal?: string;
     };
     private tile_events_info: {
-        [event_id: number]: {
+        [event_index: number]: Partial<InteractableObjectEventData> & {
             collision_layer_shift?: number;
             intermediate_collision_layer_shift?: number;
         };
@@ -129,10 +190,10 @@ export class InteractableObjects {
     private _psynergies_info: {
         [psynergy_key: string]: {
             interaction_type: interactable_object_interaction_types;
-            destination_y_pos: LiftFieldPsynergy["destination_y_pos"];
-            destination_collision_layer: LiftFieldPsynergy["destination_collision_layer"];
-            before_psynergy_cast_events: any[];
-            after_psynergy_cast_events: any[];
+            destination_y_pos?: LiftFieldPsynergy["destination_y_pos"];
+            destination_collision_layer?: LiftFieldPsynergy["destination_collision_layer"];
+            before_psynergy_cast_events?: any[];
+            after_psynergy_cast_events?: any[];
             [psynergy_specific_properties: string]: any;
         };
     };
@@ -152,37 +213,37 @@ export class InteractableObjects {
     private _initially_visible: boolean;
 
     constructor(
-        game,
-        data,
-        key_name,
-        map_index,
-        x,
-        y,
-        storage_keys,
-        allowed_tiles,
-        base_collision_layer,
-        not_allowed_tiles,
-        object_drop_tiles,
-        anchor_x,
-        anchor_y,
-        scale_x,
-        scale_y,
-        block_climb_collision_layer_shift,
-        events_info,
-        enable,
-        entangled_by_bush,
-        toggle_enable_events,
-        label,
-        allow_jumping_over_it,
-        allow_jumping_through_it,
-        psynergies_info,
-        has_shadow,
-        animation,
-        action,
-        snapshot_info,
-        affected_by_reveal,
-        active,
-        initially_visible
+        game: Phaser.Game,
+        data: GoldenSun,
+        key_name: string,
+        map_index: number,
+        x: number,
+        y: number,
+        storage_keys: InteractableObjects["storage_keys"],
+        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
+        base_collision_layer: number,
+        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
+        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
+        anchor_x: number,
+        anchor_y: number,
+        scale_x: number,
+        scale_y: number,
+        block_climb_collision_layer_shift: number,
+        events_info: InteractableObjects["tile_events_info"],
+        enable: boolean,
+        entangled_by_bush: boolean,
+        toggle_enable_events: {event: any; on_enable: boolean}[],
+        label: string,
+        allow_jumping_over_it: boolean,
+        allow_jumping_through_it: boolean,
+        psynergies_info: InteractableObjects["_psynergies_info"],
+        has_shadow: boolean,
+        animation: string,
+        action: string,
+        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
+        affected_by_reveal: boolean,
+        active: boolean,
+        initially_visible: boolean
     ) {
         this.game = game;
         this.data = data;
@@ -199,19 +260,19 @@ export class InteractableObjects {
         this._sprite_info = null;
         this.parse_allowed_tiles(allowed_tiles);
         if (this.storage_keys.base_collision_layer !== undefined) {
-            base_collision_layer = this.data.storage.get(this.storage_keys.base_collision_layer);
+            base_collision_layer = this.data.storage.get(this.storage_keys.base_collision_layer) as number;
         }
         this._base_collision_layer = base_collision_layer ?? 0;
         if (this.storage_keys.enable !== undefined) {
-            enable = this.data.storage.get(this.storage_keys.enable);
+            enable = this.data.storage.get(this.storage_keys.enable) as boolean;
         }
         this._enable = enable ?? true;
         if (this.storage_keys.entangled_by_bush !== undefined) {
-            entangled_by_bush = this.data.storage.get(this.storage_keys.entangled_by_bush);
+            entangled_by_bush = this.data.storage.get(this.storage_keys.entangled_by_bush) as boolean;
         }
         this._entangled_by_bush = entangled_by_bush ?? false;
         if (this.storage_keys.affected_by_reveal !== undefined) {
-            affected_by_reveal = this.data.storage.get(this.storage_keys.affected_by_reveal);
+            affected_by_reveal = this.data.storage.get(this.storage_keys.affected_by_reveal) as boolean;
         }
         this._affected_by_reveal = affected_by_reveal ?? false;
         this.not_allowed_tiles = not_allowed_tiles ?? [];
@@ -243,7 +304,7 @@ export class InteractableObjects {
         this._psynergy_casted = {};
         this.block_climb_collision_layer_shift = block_climb_collision_layer_shift;
         if (this.storage_keys.active !== undefined) {
-            active = this.data.storage.get(this.storage_keys.active);
+            active = this.data.storage.get(this.storage_keys.active) as boolean;
         }
         this._active = active ?? true;
         if (this.snapshot_info) {
@@ -283,11 +344,11 @@ export class InteractableObjects {
         this._before_psynergy_cast_events = {};
         this._after_psynergy_cast_events = {};
         if (this.storage_keys.animation !== undefined) {
-            animation = this.data.storage.get(this.storage_keys.animation);
+            animation = this.data.storage.get(this.storage_keys.animation) as string;
         }
         this._current_animation = animation;
         if (this.storage_keys.action !== undefined) {
-            action = this.data.storage.get(this.storage_keys.action);
+            action = this.data.storage.get(this.storage_keys.action) as string;
         }
         this._current_action = action;
         this._shapes_collision_active = false;
@@ -303,7 +364,7 @@ export class InteractableObjects {
         };
         this._map_index = map_index;
         if (this.storage_keys.visible !== undefined) {
-            initially_visible = this.data.storage.get(this.storage_keys.visible);
+            initially_visible = this.data.storage.get(this.storage_keys.visible) as boolean;
         }
         this._initially_visible = initially_visible ?? true;
     }
@@ -946,7 +1007,7 @@ export class InteractableObjects {
      */
     toggle_collision(enable: boolean) {
         if (this.sprite?.body) {
-            this.sprite.body.data.shapes.forEach(shape => (shape.sensor = !enable));
+            this.sprite.body.data.shapes.forEach((shape: p2.Shape) => (shape.sensor = !enable));
             this._shapes_collision_active = enable;
             if (this.allow_jumping_over_it) {
                 this.get_events().forEach(event => {
@@ -1131,7 +1192,7 @@ export class InteractableObjects {
     }
 
     private set_rope_event(
-        event_info: any,
+        event_info: RopeEventData,
         x_pos: number,
         y_pos: number,
         active_event: boolean,
@@ -1143,7 +1204,7 @@ export class InteractableObjects {
             event_info.activation_directions ?? get_directions(false).map(dir => reverse_directions[dir]);
         [null, ...activation_directions].forEach((direction_label: string) => {
             let activation_collision_layer = target_layer;
-            let activation_direction = direction_label;
+            let activation_direction: string | string[] = direction_label;
             const direction = direction_label === null ? direction_label : directions[direction_label];
             let x = x_pos;
             let y = y_pos;
@@ -1239,7 +1300,7 @@ export class InteractableObjects {
 
     private set_stair_event(
         event_index: number,
-        event_info: any,
+        event_info: ClimbEventData,
         x_pos: number,
         y_pos: number,
         active_event: boolean,
@@ -1445,7 +1506,7 @@ export class InteractableObjects {
      */
     get_body_radius() {
         if (this.sprite?.body) {
-            return _.mean(this.body.data.shapes.map(s => this.body.world.mpx(s.boundingRadius)));
+            return _.mean(this.body.data.shapes.map((s: p2.Shape) => this.body.world.mpx(s.boundingRadius)));
         } else {
             return -1;
         }

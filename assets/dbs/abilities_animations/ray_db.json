@@ -36,7 +36,6 @@
     "tint_sequence": [{
         "sprite_index": "targets",
         "start_delay": 150,
-        "duration": 180,
         "r": 1,
         "g": 1,
         "b": 1

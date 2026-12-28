@@ -15,7 +15,7 @@ import {ability_types, Ability, ability_categories} from "../Ability";
 import {ChoosingTargetWindow} from "../windows/battle/ChoosingTargetWindow";
 import {EnemyAI} from "./EnemyAI";
 import {BattleFormulas, EVASION_CHANCE, DELUSION_MISS_CHANCE} from "./BattleFormulas";
-import {effect_types, Effect, effect_usages, effect_names} from "../Effect";
+import {effect_types, Effect, EffectData, effect_usages, effect_names, effect_operators} from "../Effect";
 import {ordered_elements, element_names, promised_wait} from "../utils";
 import {djinn_status, Djinn} from "../Djinn";
 import {ItemSlot, MainChar} from "../MainChar";
@@ -74,7 +74,7 @@ export class Battle extends BattleBase {
     public round_end_effects: {
         action: PlayerAbility;
         ability: Ability;
-        effect: any;
+        effect: EffectData;
     }[];
 
     public before_fade_finish_callback: (victory: boolean, all_party_fled: boolean) => Promise<void>;
@@ -385,7 +385,7 @@ export class Battle extends BattleBase {
         });
         this.enemies_abilities = Object.fromEntries(
             enemy_members.map((enemy, index) => {
-                let abilities = new Array(enemy.instance.turns);
+                let abilities: PlayerAbility[] = new Array(enemy.instance.turns);
                 for (let i = 0; i < enemy.instance.turns; ++i) {
                     abilities[i] = EnemyAI.roll_action(
                         this.data,
@@ -852,7 +852,7 @@ export class Battle extends BattleBase {
             increased_crit = action.caster.effects
                 .filter(effect => effect.type === effect_types.CRITICALS)
                 .reduce((acc, effect) => {
-                    return Effect.apply_operator(acc, effect.quantity, effect.operator);
+                    return Effect.apply_operator(acc, effect.quantity as number, effect.operator);
                 }, 0);
         }
 
@@ -878,7 +878,7 @@ export class Battle extends BattleBase {
                 }
             }
 
-            let djinn_used;
+            let djinn_used: number;
             if (ability.type === ability_types.SUMMON) {
                 djinn_used = _.sum(_.values(this.data.info.summons_list[ability.key_name].requirements));
             }
@@ -1137,9 +1137,9 @@ export class Battle extends BattleBase {
                 if (power > 0) {
                     action.caster.add_effect(
                         {
-                            type: "power",
+                            type: effect_types.POWER,
                             quantity: power,
-                            operator: "plus",
+                            operator: effect_operators.PLUS,
                             element: element,
                         },
                         ability,
@@ -1243,7 +1243,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
     apply_effects(
         action: PlayerAbility,
         ability: Ability,
-        effect_obj: any
+        effect_obj: EffectData
     ): {
         end_turn_effect: boolean;
         had_no_effect: boolean;
@@ -1257,6 +1257,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
             update_chars_info?: boolean;
         }[];
     } {
+        type LogMessage = ReturnType<Battle["apply_effects"]>["log_messages"][0];
         let effect_result: ReturnType<Player["add_effect"]>;
         let return_obj: ReturnType<Battle["apply_effects"]> = {
             end_turn_effect: false,
@@ -1297,7 +1298,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                             ability,
                             target_info.magnitude
                         );
-                        const log_msg = {msg: "", action_changes: undefined};
+                        const log_msg: LogMessage = {msg: "", action_changes: undefined};
                         return_obj.log_messages.push(log_msg);
                         if (added_effect) {
                             if (added_effect.type === effect_types.TEMPORARY_STATUS) {
@@ -1324,7 +1325,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                     } else {
                         const removed_items = Effect.remove_status_from_player(effect_obj, target_instance);
                         for (let i = 0; i < removed_items.removed_effects.length; ++i) {
-                            const log_msg = {msg: "", action_changes: undefined};
+                            const log_msg: LogMessage = {msg: "", action_changes: undefined};
                             return_obj.log_messages.push(log_msg);
                             const removed_effect = removed_items.removed_effects[i];
                             if (
@@ -1352,7 +1353,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                         //this for is for the statuses that don't have an associated effect
                         for (let i = 0; i < removed_items.status_removed.length; ++i) {
                             const removed_status = removed_items.status_removed[i];
-                            const log_msg = {msg: "", action_changes: undefined};
+                            const log_msg: LogMessage = {msg: "", action_changes: undefined};
                             return_obj.log_messages.push(log_msg);
                             if ([permanent_status.DOWNED, temporary_status.STUN].includes(removed_status)) {
                                 const player_sprite = _.find(this.battle_stage.sprites, {
@@ -1371,7 +1372,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                     break;
 
                 case effect_types.CURRENT_HP:
-                    const log_msg = {msg: "", check_downed: undefined, update_chars_info: false};
+                    const log_msg: LogMessage = {msg: "", check_downed: undefined, update_chars_info: false};
                     effect_result = target_instance.add_effect(effect_obj, ability, true);
                     if (effect_result.effect.show_msg) {
                         const damage = effect_result.changes.before - effect_result.changes.after;
@@ -1507,8 +1508,8 @@ So, if a character will die after 5 turns and you land another Curse on them, it
         }
         this.round_end_effects = [];
 
-        const effects_to_remove = [];
-        const effect_groups = {};
+        const effects_to_remove: number[] = [];
+        const effect_groups: {[char_key_name: string]: {[effect_turn_key: string]: Effect}} = {};
 
         for (let i = 0; i < this.on_going_effects.length; ++i) {
             const effect = this.on_going_effects[i];

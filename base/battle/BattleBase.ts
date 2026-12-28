@@ -27,7 +27,19 @@ export type EnemyPartyMember = {
     key: string;
     min: number;
     max: number;
-    hue_angle: number;
+    hue_angle?: number;
+};
+
+/** An entry of enemies_parties_db.json. */
+export type EnemyPartyData = {
+    key_name: string;
+    name: string;
+    can_escape: boolean;
+    members: EnemyPartyMember[];
+    weight?: number;
+    active_storage_key?: string;
+    /** The key name of the djinn that this party represents. */
+    djinn?: string;
 };
 
 export abstract class BattleBase {
@@ -70,10 +82,10 @@ export abstract class BattleBase {
         this.enemies_info = [];
         this.this_enemies_list = {};
 
-        let battle_keys_count = {};
+        let battle_keys_count: {[sprite_key: string]: number} = {};
         let counter = 0;
 
-        enemies_party_data.members.forEach((member_info: EnemyPartyMember) => {
+        enemies_party_data.members.forEach(member_info => {
             const qtd = _.random(member_info.min, member_info.max);
             for (let i = 0; i < qtd; ++i) {
                 this.enemies_info.push({
@@ -131,8 +143,8 @@ export abstract class BattleBase {
         graphic.beginFill(0xfffffff);
         const circle = graphic.drawCircle(0, 0, 3 * (GAME_WIDTH >> 1));
         circle.scale.setTo(0, 0);
-        let resolve_promise;
-        const promise = new Promise(resolve => (resolve_promise = resolve));
+        let resolve_promise: () => void;
+        const promise = new Promise<void>(resolve => (resolve_promise = resolve));
         const tween = this.game.add.tween(circle.scale).to({x: 1, y: 1}, 400, Phaser.Easing.Linear.None, true);
         let tween_delta_acc = 0;
         tween.onUpdateCallback(() => {

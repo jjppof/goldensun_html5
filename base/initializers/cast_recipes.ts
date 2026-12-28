@@ -1,10 +1,11 @@
 import {GoldenSun} from "../GoldenSun";
+import {Databases} from "./databases_loader";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_cast_recipes(
     game: Phaser.Game,
     data: GoldenSun,
-    abilities_cast_db: any,
+    abilities_cast_db: Databases["abilities_cast_db"],
     load_promise_resolve: () => void
 ) {
     const abilities_cast_recipes: GameInfo["abilities_cast_recipes"] = {};

@@ -1,8 +1,13 @@
 import {GoldenSun} from "../GoldenSun";
-import {Item} from "../Item";
+import {Item, ItemData} from "../Item";
 import {GameInfo} from "./initialize_info";
 
-export function initialize_items(game: Phaser.Game, data: GoldenSun, items_db: any, load_promise_resolve: () => void) {
+export function initialize_items(
+    game: Phaser.Game,
+    data: GoldenSun,
+    items_db: ItemData[],
+    load_promise_resolve: () => void
+) {
     const items_list: GameInfo["items_list"] = {};
     for (let i = 0; i < items_db.length; ++i) {
         const item_data = items_db[i];

@@ -32,25 +32,55 @@ export type ParticleObject = {
     ay?: AdvParticleValue;
     alpha?: AdvParticleValue;
     scale?: AdvParticleValue;
+    scaleX?: AdvParticleValue;
+    scaleY?: AdvParticleValue;
+    anchorX?: number;
+    anchorY?: number;
     rotation?: AdvParticleValue;
     image?: string | string[];
     frame?: string | string[];
-    animations?: any;
+    animations?: {
+        [animation_key: string]: {
+            /** Frame names or the info to generate them. */
+            frames?:
+                | string[]
+                | {
+                      prefix: string;
+                      start: number;
+                      stop: number;
+                      suffix?: string;
+                      zeroPad?: number;
+                  };
+            frameRate?: number;
+            loop?: boolean;
+            yoyo?: boolean;
+        };
+    };
+    /** The animations to pick from when the particle is created. */
+    play?: string[];
+    /** The animation to be played before the particle vanishes. */
+    playOnKill?: string;
     blendMode?: string;
     visible?: boolean;
     sendToBack?: boolean;
     bringToTop?: boolean;
     hsv?: AdvParticleValue;
     target?: {
-        x: number | (() => number);
-        y: number | (() => number);
-        shift_x: number;
-        shift_y: number;
+        x?: number | string | (() => number);
+        y?: number | string | (() => number);
+        shift_x?: number;
+        shift_y?: number;
         duration?: number;
         zone_key?: string;
         zone?: Phaser.ParticleStorm.Zones.Base;
         speed?: "yoyo" | "reverse" | "linear";
-        control?: {x: number; y: number; refresh_target?: boolean; reference_transform_key?: string}[];
+        control?: {
+            x: number;
+            y: number;
+            refresh_target?: boolean;
+            reference_transform_key?: string;
+            duration?: number;
+        }[];
         transform_key?: string;
         dynamic_pos?: boolean;
     };
@@ -80,8 +110,8 @@ export type ParticlesZone = {
     points?: {
         x: number;
         y: number;
-        shift_x: number;
-        shift_y: number;
+        shift_x?: number;
+        shift_y?: number;
     }[];
 };
 
@@ -101,9 +131,9 @@ export type Emitter = {
     x_step?: number;
     y_step?: number;
     delay?: {
-        start: number;
-        step: number;
-        visible: boolean;
+        start?: number;
+        step?: number;
+        visible?: boolean;
     };
     hue_angle?: number;
     random_animation_start?: boolean;
@@ -117,7 +147,7 @@ export type Emitter = {
     bring_to_top?: boolean;
     send_to_back?: boolean;
     spacing?: number | number[];
-    force?: {x: number; y: number};
+    force?: {x?: number; y?: number};
     radiate?: {
         velocity: number;
         from: number;
@@ -136,11 +166,11 @@ export type Emitter = {
     gravity_well?: {
         x: number | string;
         y: number | string;
-        shift_x: number;
-        shift_y: number;
-        power: number;
-        epsilon: number;
-        gravity: number;
+        shift_x?: number;
+        shift_y?: number;
+        power?: number;
+        epsilon?: number;
+        gravity?: number;
     };
     animation?: {
         animation_key: string;
@@ -232,7 +262,7 @@ export class ParticlesWrapper {
             });
 
         for (let i = 0; i < particles_info.length; ++i) {
-            let resolve_function;
+            let resolve_function: () => void;
             const this_promise = new Promise<void>(resolve => {
                 resolve_function = resolve;
             });
@@ -330,7 +360,7 @@ export class ParticlesWrapper {
                 this.data.particle_manager.addData(key, data);
             }
 
-            const render_callbacks = [];
+            const render_callbacks: string[] = [];
             const emit_promises: Promise<void>[] = [];
             const emitters: Phaser.ParticleStorm.Emitter[] = [];
             adv_particles_seq.emitters.forEach((emitter_info, index) => {

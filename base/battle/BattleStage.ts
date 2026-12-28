@@ -321,7 +321,7 @@ export class BattleStage {
         this.lower_rect.endFill();
     }
 
-    initialize_stage(callback) {
+    initialize_stage(callback: () => void) {
         this.choosing_actions = false;
 
         this.initialize_sprites();

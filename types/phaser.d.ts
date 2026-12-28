@@ -128,7 +128,7 @@ declare module Phaser {
 
     class Animation {
 
-        constructor(game: Phaser.Game, parent: Phaser.Sprite, name: string, frameData: Phaser.FrameData, frames: number[] | string[], frameRate?: number, loop?: boolean);
+        constructor(game: Phaser.Game, parent: Phaser.Sprite, name: string, frameData: Phaser.FrameData, frames: number[] | string[], frameRate?: number | number[], loop?: boolean);
 
         currentFrame: Phaser.Frame;
         delay: number;
@@ -158,7 +158,7 @@ declare module Phaser {
         next(quantity?: number): void;
         onPause(): void;
         onResume(): void;
-        play(frameRate?: number, loop?: boolean, killOnComplete?: boolean): Phaser.Animation;
+        play(frameRate?: number | number[], loop?: boolean, killOnComplete?: boolean): Phaser.Animation;
         previous(quantity?: number): void;
         restart(): void;
         reverse(): Animation;
@@ -188,12 +188,12 @@ declare module Phaser {
         sprite: Phaser.Sprite;
         updateIfVisible: boolean;
 
-        add(name: string, frames?: number[] | string[], frameRate?: number, loop?: boolean, useNumericIndex?: boolean): Phaser.Animation;
+        add(name: string, frames?: number[] | string[], frameRate?: number | number[], loop?: boolean, useNumericIndex?: boolean): Phaser.Animation;
         copyFrameData(frameData: Phaser.FrameData, frame: string | number): boolean;
         destroy(): void;
         getAnimation(name: string): Phaser.Animation;
         next(quantity?: number): void;
-        play(name: string, frameRate?: number, loop?: boolean, killOnComplete?: boolean): Phaser.Animation;
+        play(name: string, frameRate?: number | number[], loop?: boolean, killOnComplete?: boolean): Phaser.Animation;
         previous(quantity?: number): void;
         stop(name?: string, resetFrame?: boolean): void;
         update(): boolean;
