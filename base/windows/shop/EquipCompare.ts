@@ -1,10 +1,8 @@
 import {Window, TextObj} from "../../Window";
-import {item_types} from "../../Item";
-import {effect_operators, effect_types, ItemEffectData} from "../../Effect";
+import {effect_types} from "../../Effect";
 import {GoldenSun} from "../../GoldenSun";
-import {MainChar} from "../../MainChar";
-import {effect_type_stat, main_stats} from "../../Player";
-import * as _ from "lodash";
+import {item_equip_slot, MainChar} from "../../MainChar";
+import {effect_type_stat} from "../../Player";
 
 const BASE_X = 128;
 const BASE_Y = 88;
@@ -129,58 +127,6 @@ export class EquipCompare {
         else this.window.create_at_group(arrow_x, arrow_y, "menu", {frame: key, internal_group_key: "arrows"});
     }
 
-    /*Finds the statistical difference in a stat for two items
-
-    Input: equipped [string] - Key name for the equipped item
-           new_item [string] - Key name for the item being compared
-           stat [string] - Stat to compare
-           current_val [number] - Current value of the stat*/
-    compare_items(equipped: string, new_item: string, stat: string, current_val: number) {
-        let eq_effects: {[effect_type: string]: ItemEffectData} = {};
-        if (equipped) {
-            eq_effects = _.mapKeys(this.data.info.items_list[equipped].effects, effect => effect.type);
-        }
-        let nitem_effects = _.mapKeys(this.data.info.items_list[new_item].effects, effect => effect.type);
-
-        let eq_stat = 0;
-        let nitem_stat = 0;
-
-        if (eq_effects[stat]) {
-            switch (eq_effects[stat].operator) {
-                case effect_operators.PLUS:
-                    eq_stat = eq_effects[stat].quantity;
-                    break;
-                case effect_operators.MINUS:
-                    eq_stat = -1 * eq_effects[stat].quantity;
-                    break;
-                case effect_operators.TIMES:
-                    eq_stat = eq_effects[stat].quantity * current_val;
-                    break;
-                case effect_operators.DIVIDE:
-                    eq_stat = (eq_effects[stat].quantity / current_val) | 0;
-                    break;
-            }
-        }
-        if (nitem_effects[stat]) {
-            switch (nitem_effects[stat].operator) {
-                case effect_operators.PLUS:
-                    nitem_stat = nitem_effects[stat].quantity;
-                    break;
-                case effect_operators.MINUS:
-                    nitem_stat = -1 * nitem_effects[stat].quantity;
-                    break;
-                case effect_operators.TIMES:
-                    nitem_stat = nitem_effects[stat].quantity * current_val;
-                    break;
-                case effect_operators.DIVIDE:
-                    nitem_stat = -(current_val / nitem_effects[stat].quantity) | 0;
-                    break;
-            }
-        }
-
-        return nitem_stat - eq_stat;
-    }
-
     /*Updates the text and creates arrows if necessary
     
     Input: stat [string] - "attack", "defense", "agility"
@@ -245,39 +191,15 @@ export class EquipCompare {
         this.cant_equip_text.text.visible = false;
         this.cant_equip_text.shadow.visible = false;
 
-        let selected_item_type = this.data.info.items_list[this.selected_item].type;
-        let char_current_item = null;
-        let eq_slots = this.selected_char.equip_slots;
+        const slot = item_equip_slot[this.data.info.items_list[this.selected_item].type];
+        const char_current_item = this.selected_char.equip_slots[slot]?.key_name;
+        const new_stats = this.selected_char.preview_stats_with_item_equipped(this.selected_item);
 
-        let eq_types = ["WEAPONS", "ARMOR", "CHEST_PROTECTOR", "HEAD_PROTECTOR", "RING", "LEG_PROTECTOR", "UNDERWEAR"];
-        let slot_types = ["weapon", "body", "chest", "head", "ring", "boots", "underwear"];
-
-        for (let i = 0; i < eq_types.length; i++) {
-            if (selected_item_type === item_types[eq_types[i]] && eq_slots[slot_types[i]])
-                char_current_item = this.data.info.items_list[eq_slots[slot_types[i]].key_name].key_name;
-        }
-
-        let diffs = {
-            [main_stats.ATTACK]: 0,
-            [main_stats.DEFENSE]: 0,
-            [main_stats.AGILITY]: 0,
-        };
-        let labels = [effect_types.ATTACK, effect_types.DEFENSE, effect_types.AGILITY];
-
-        for (let i = 0; i < labels.length; i++) {
-            diffs[effect_type_stat[labels[i]]] = this.compare_items(
-                char_current_item,
-                this.selected_item,
-                labels[i],
-                this.selected_char[effect_type_stat[labels[i]]]
-            );
-
-            this.display_stat(
-                labels[i],
-                this.selected_char[effect_type_stat[labels[i]]],
-                diffs[effect_type_stat[labels[i]]]
-            );
-        }
+        [effect_types.ATTACK, effect_types.DEFENSE, effect_types.AGILITY].forEach(effect_type => {
+            const stat = effect_type_stat[effect_type];
+            const current_value = this.selected_char[stat];
+            this.display_stat(effect_type, current_value, new_stats[stat] - current_value);
+        });
 
         let name = this.data.info.items_list[char_current_item]
             ? this.data.info.items_list[char_current_item].name

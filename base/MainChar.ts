@@ -690,6 +690,65 @@ export class MainChar extends Player {
     }
 
     /**
+     * Previews the main stats as if the given item was equipped, in place of the one worn in the
+     * same slot. The char is not changed.
+     * @param item_key_name the item key name. The char doesn't need to own it.
+     * @returns returns the preview value of each main stat.
+     */
+    preview_stats_with_item_equipped(item_key_name: string) {
+        const item = this.info.items_list[item_key_name];
+        const slot: equip_slots = item_equip_slot[item.type];
+        const worn_item_slot = this.equip_slots[slot];
+        const worn_item = worn_item_slot ? this.info.items_list[worn_item_slot.key_name] : null;
+        //same order as update_attributes, as an effect may be relative to a previous stat
+        const stats = [
+            main_stats.MAX_HP,
+            main_stats.MAX_PP,
+            main_stats.ATTACK,
+            main_stats.DEFENSE,
+            main_stats.AGILITY,
+            main_stats.LUCK,
+        ];
+
+        //everything that computing the stats writes to
+        const previous_effects = this.effects;
+        const previous_class = this.class;
+        const previous_stats = _.fromPairs(stats.map(stat => [stat, this[stat]]));
+        const previous_before_buff_stats = {...this.before_buff_stats};
+        const previous_buff_stats = {...this.buff_stats};
+        const previous_changes = previous_effects.map(effect => effect.change);
+
+        try {
+            //like unequip_item and equip_item: the new effects go after all the others
+            this.effects = previous_effects.filter(effect => !worn_item || effect.effect_owner_instance !== worn_item);
+            item.effects.forEach(effect => this.add_effect(effect, item));
+            if (slot === equip_slots.CLASS_CHANGER) {
+                this._class = Classes.choose_right_class(
+                    this.info.classes_list,
+                    this.class_table,
+                    this.element_afinity,
+                    this.elemental_current[elemental_stats.LEVEL],
+                    item.granted_class_type,
+                    this.special_class_type
+                );
+            }
+            const preview_stats: {[main_stat in main_stats]?: number} = {};
+            stats.forEach(stat => {
+                preview_stats[stat] = this.set_main_stat(stat, true);
+                this[stat] = preview_stats[stat];
+            });
+            return preview_stats;
+        } finally {
+            this.effects = previous_effects;
+            this._class = previous_class;
+            Object.assign(this, previous_stats);
+            Object.assign(this.before_buff_stats, previous_before_buff_stats);
+            Object.assign(this.buff_stats, previous_buff_stats);
+            previous_effects.forEach((effect, i) => (effect.change = previous_changes[i]));
+        }
+    }
+
+    /**
      * Previews a stat value by ignoring all abilities effects.
      * @param stat the stat to be previewed.
      * @returns returns the stat preview value.
