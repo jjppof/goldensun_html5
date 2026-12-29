@@ -154,79 +154,78 @@ export class DjinnListWindow {
         return bar_highlight;
     }
 
-    next_character() {
-        if (this.selected_char_index === this.sizes.length - 1) return;
-
-        if (
+    /** Whether the chosen djinni can be given to the selected char. */
+    private get can_give() {
+        return (
             this.setting_djinn_status &&
-            (this.selected_char_index + 1 === this.setting_djinn_status_char_index ||
-                (this.sizes[this.selected_char_index + 1] < this.sizes[this.setting_djinn_status_char_index] &&
-                    this.action_text_selected))
-        ) {
-            this.selected_char_index = this.selected_char_index + 1;
-            this.select_action_text();
-            this.on_char_change();
-        } else {
-            if (this.action_text_selected) this.selected_djinn_index = 0;
-            this.select_djinn(this.selected_char_index + 1, this.selected_djinn_index);
+            this.sizes[this.selected_char_index] < this.sizes[this.setting_djinn_status_char_index]
+        );
+    }
+
+    /** Whether the cursor can go up and down in the selected char, between its djinn and "Give". */
+    private get has_other_positions() {
+        if (this.setting_djinn_status && this.selected_char_index === this.setting_djinn_status_char_index) {
+            return false;
         }
+        const djinn_number = this.sizes[this.selected_char_index];
+        return this.can_give ? djinn_number > 0 : djinn_number > 1;
+    }
+
+    next_character() {
+        this.change_character(1);
     }
 
     previous_character() {
-        if (this.selected_char_index === 0) return;
+        this.change_character(-1);
+    }
+
+    private change_character(step: number) {
+        let char_index = this.selected_char_index + step;
+        //who has no djinn is skipped, unless it's to give it one
+        while (!this.setting_djinn_status && this.sizes[char_index] === 0) {
+            char_index += step;
+        }
+        if (this.sizes[char_index] === undefined) return;
 
         if (
             this.setting_djinn_status &&
-            (this.selected_char_index - 1 === this.setting_djinn_status_char_index ||
-                (this.sizes[this.selected_char_index - 1] < this.sizes[this.setting_djinn_status_char_index] &&
+            (char_index === this.setting_djinn_status_char_index ||
+                this.sizes[char_index] === 0 ||
+                (this.sizes[char_index] < this.sizes[this.setting_djinn_status_char_index] &&
                     this.action_text_selected))
         ) {
-            this.selected_char_index = this.selected_char_index - 1;
+            this.selected_char_index = char_index;
             this.select_action_text();
             this.on_char_change();
         } else {
             if (this.action_text_selected) this.selected_djinn_index = 0;
-            this.select_djinn(this.selected_char_index - 1, this.selected_djinn_index);
+            this.select_djinn(char_index, this.selected_djinn_index);
         }
     }
 
     next_djinni() {
-        if (this.setting_djinn_status && this.selected_char_index === this.setting_djinn_status_char_index) return;
-        if (this.sizes[this.selected_char_index] <= 1) return;
+        if (!this.has_other_positions) return;
 
-        if (
-            this.setting_djinn_status &&
-            this.selected_djinn_index === this.sizes[this.selected_char_index] - 1 &&
-            !this.action_text_selected &&
-            this.sizes[this.selected_char_index] < this.sizes[this.setting_djinn_status_char_index]
-        )
+        const djinn_number = this.sizes[this.selected_char_index];
+        if (this.can_give && this.selected_djinn_index === djinn_number - 1 && !this.action_text_selected) {
             this.select_action_text();
-        else {
-            if (this.action_text_selected || this.selected_djinn_index === this.sizes[this.selected_char_index] - 1) {
-                this.select_djinn(this.selected_char_index, 0, true);
-            } else {
-                this.select_djinn(this.selected_char_index, this.selected_djinn_index + 1);
-            }
+        } else if (this.action_text_selected || this.selected_djinn_index === djinn_number - 1) {
+            this.select_djinn(this.selected_char_index, 0, true);
+        } else {
+            this.select_djinn(this.selected_char_index, this.selected_djinn_index + 1);
         }
     }
 
     previous_djinni() {
-        if (this.setting_djinn_status && this.selected_char_index === this.setting_djinn_status_char_index) return;
-        if (this.sizes[this.selected_char_index] <= 1) return;
+        if (!this.has_other_positions) return;
 
-        if (
-            this.setting_djinn_status &&
-            this.selected_djinn_index === 0 &&
-            !this.action_text_selected &&
-            this.sizes[this.selected_char_index] < this.sizes[this.setting_djinn_status_char_index]
-        )
+        const djinn_number = this.sizes[this.selected_char_index];
+        if (this.can_give && this.selected_djinn_index === 0 && !this.action_text_selected) {
             this.select_action_text();
-        else {
-            if (this.action_text_selected || this.selected_djinn_index === 0) {
-                this.select_djinn(this.selected_char_index, this.sizes[this.selected_char_index] - 1, true);
-            } else {
-                this.select_djinn(this.selected_char_index, this.selected_djinn_index - 1);
-            }
+        } else if (this.action_text_selected || this.selected_djinn_index === 0) {
+            this.select_djinn(this.selected_char_index, djinn_number - 1, true);
+        } else {
+            this.select_djinn(this.selected_char_index, this.selected_djinn_index - 1);
         }
     }
 
@@ -250,7 +249,7 @@ export class DjinnListWindow {
 
         if (this.selected_char_index !== char_index || force_change) {
             this.selected_char_index = char_index;
-            this.on_char_change(false);
+            this.on_char_change();
         }
 
         this.data.cursor_manager.clear_tweens();
@@ -460,19 +459,12 @@ export class DjinnListWindow {
         this.djinn_action_window.set_action_text(this_djinn.status);
     }
 
-    on_char_change(move_cursor: boolean = true) {
+    on_char_change() {
         if (this.setting_djinn_status && this.selected_char_index === this.setting_djinn_status_char_index) {
             this.selected_djinn_index = this.setting_djinn_status_djinn_index;
         } else {
-            if (this.selected_djinn_index >= this.sizes[this.selected_char_index]) {
-                this.selected_djinn_index = this.sizes[this.selected_char_index] - 1;
-                if (move_cursor) {
-                    this.move_cursor(
-                        CURSOR_X + this.selected_char_index * COL_GAP,
-                        CURSOR_Y + this.selected_djinn_index * LINE_GAP
-                    );
-                }
-            }
+            const last_index = Math.max(this.sizes[this.selected_char_index] - 1, 0);
+            this.selected_djinn_index = Math.min(this.selected_djinn_index, last_index);
         }
 
         this.set_highlight_bar();
@@ -915,7 +907,6 @@ export class DjinnListWindow {
         close_callback?: Function,
         open_callback?: Function
     ) {
-        this.selected_char_index = 0;
         this.selected_djinn_index = 0;
         this.page_index = 0;
 
@@ -926,12 +917,9 @@ export class DjinnListWindow {
         this.djinn_action_window = djinn_action_window;
 
         this.load_page();
-        this.set_highlight_bar();
-        this.set_action_text();
-        this.update_djinn_description();
-        this.set_djinn_sprite();
-
-        this.select_djinn(0, 0);
+        this.selected_char_index = this.sizes.findIndex(djinn_number => djinn_number > 0);
+        this.on_char_change();
+        this.select_djinn(this.selected_char_index, 0);
         this.window_open = true;
         this.window_active = true;
         this.changing_djinn_status = false;

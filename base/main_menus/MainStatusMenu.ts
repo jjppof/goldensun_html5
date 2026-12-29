@@ -609,6 +609,12 @@ export class MainStatusMenu {
         );
         this.active_sprites.push(this.select_text.text, this.select_text.shadow);
 
+        if (!this.has_djinn_list) {
+            [this.select_button, this.select_text].forEach(hint => (hint.shadow.visible = false));
+            this.select_button.sprite.visible = false;
+            this.select_text.text.visible = false;
+        }
+
         this.desc_line1 = this.desc_window.set_text_in_position(
             "",
             MainStatusMenu.DESC.LINE1.X,
@@ -855,6 +861,12 @@ export class MainStatusMenu {
         this.check_main_components();
     }
 
+    /** Whether there's any djinni to see in the list of the ones of the party. */
+    private get has_djinn_list() {
+        const {party_data} = this.data.info;
+        return MainChar.party_has_djinn(party_data, party_data.members.length);
+    }
+
     private selecting_char() {
         this.update_info();
         this.change_state(MainStatusStates.CHARACTERS);
@@ -866,18 +878,20 @@ export class MainStatusMenu {
             true
         );
 
-        this.data.control_manager.add_controls(
-            [
+        if (this.has_djinn_list) {
+            this.data.control_manager.add_controls(
+                [
+                    {
+                        buttons: Button.SELECT,
+                        on_down: this.change_state.bind(this, MainStatusStates.DJINN),
+                        sfx: {down: "menu/positive"},
+                    },
+                ],
                 {
-                    buttons: Button.SELECT,
-                    on_down: this.change_state.bind(this, MainStatusStates.DJINN),
-                    sfx: {down: "menu/positive"},
-                },
-            ],
-            {
-                no_initial_reset: true,
-            }
-        );
+                    no_initial_reset: true,
+                }
+            );
+        }
 
         this.data.cursor_manager.show();
     }

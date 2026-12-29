@@ -25,6 +25,9 @@ const SHORTCUTS_WINDOW_Y = 104;
 const SHORTCUTS_WINDOW_WIDTH = 132;
 const SHORTCUTS_WINDOW_HEIGHT = 28;
 
+const EMPTY_TEXT_X = 8;
+const EMPTY_TEXT_Y = 32;
+
 const TOTAL_BORDER = numbers.INSIDE_BORDER_WIDTH + numbers.OUTSIDE_BORDER_WIDTH;
 const PSY_OVERVIEW_WIN_INSIDE_PADDING_H = 1;
 const PSY_OVERVIEW_WIN_INSIDE_PADDING_V = 5;
@@ -65,6 +68,8 @@ export class MainPsynergyMenu {
 
     public guide_window_text: TextObj;
     public description_window_text: TextObj;
+    /** What the overview says about a char without anything to use from here. */
+    public empty_text: TextObj;
     public selected_ability: Ability;
 
     constructor(game: Phaser.Game, data: GoldenSun) {
@@ -127,6 +132,7 @@ export class MainPsynergyMenu {
 
         this.guide_window_text = this.guide_window.set_text_in_position("");
         this.description_window_text = this.description_window.set_text_in_position("");
+        this.empty_text = this.psynergy_overview_window.set_text_in_position("", EMPTY_TEXT_X, EMPTY_TEXT_Y);
     }
 
     init_shortcuts_window() {
@@ -195,14 +201,24 @@ export class MainPsynergyMenu {
         this.set_psynergy_icons();
 
         if (this.psynergy_choose_window.window_open && !this.choosing_target) {
-            this.psynergy_choose_window.close();
-            this.psynergy_choose_window.open(this.selected_char_index);
+            this.psynergy_choose_window.change_char(this.selected_char_index);
         } else if (this.choosing_target && this.selected_ability) {
             this.set_description_window_text(this.selected_ability.description);
         }
     }
 
+    /** Whether the selected char has any psynergy to use from here or, to set a shortcut, to use on the field. */
+    has_usable_psynergy(setting_shortcut: boolean = false) {
+        const char = this.data.info.party_data.members[this.selected_char_index];
+        return this.psynergy_choose_window.has_elements(char, setting_shortcut);
+    }
+
     char_choose(setting_shortcut: boolean = false, shortcut_button?: AdvanceButton.L | AdvanceButton.R) {
+        if (!this.has_usable_psynergy(setting_shortcut)) {
+            this.open_char_select();
+            return;
+        }
+
         if (this.shortcuts_window.open) this.shortcuts_window.close(undefined, false);
         if (this.psynergy_overview_window.open) this.psynergy_overview_window.close(undefined, false);
 
@@ -234,6 +250,11 @@ export class MainPsynergyMenu {
         setting_shortcut: boolean = false,
         shortcut_button?: AdvanceButton.L | AdvanceButton.R
     ) {
+        const change_char = (step: number) => {
+            this.chars_menu.select_closest_char(step, char =>
+                this.psynergy_choose_window.has_elements(char, setting_shortcut)
+            );
+        };
         this.psynergy_choose_window.grant_control(
             this.open_char_select.bind(this),
             () => {
@@ -241,8 +262,8 @@ export class MainPsynergyMenu {
                 const selected_psy = psy_win.element_list[psy_win.elements[psy_win.selected_element_index] as string];
                 this.psynergy_choose(selected_psy as Ability, setting_shortcut, shortcut_button);
             },
-            this.chars_menu.next_char.bind(this.chars_menu),
-            this.chars_menu.previous_char.bind(this.chars_menu),
+            () => change_char(1),
+            () => change_char(-1),
             setting_shortcut ? "psynergy/5" : this.get_sfx_on_psynergy_choose.bind(this)
         );
     }
@@ -280,8 +301,9 @@ export class MainPsynergyMenu {
             const grant_char_menu_control = () => {
                 this.chars_menu.grant_control(
                     () => {
-                        this.set_description_window_text(ability.description);
-                        this.char_change(undefined, current_char_index);
+                        this.chars_menu.select_char(current_char_index);
+                        this.selected_ability = null;
+                        this.choosing_target = false;
                         this.char_choose();
                     },
                     () => {
@@ -345,7 +367,7 @@ export class MainPsynergyMenu {
                     this.choosing_psynergy = true;
                     this.selected_ability = null;
                     this.choosing_target = false;
-                    this.char_change(undefined, caster_index);
+                    this.chars_menu.select_char(caster_index);
                     this.char_choose();
                 },
                 sfx: {down: "menu/positive_3"},
@@ -400,29 +422,23 @@ export class MainPsynergyMenu {
     set_psynergy_icons() {
         this.psynergy_overview_window.remove_from_this_window();
 
-        let counter = 0;
-        for (let i = 0; i < this.data.info.party_data.members[this.selected_char_index].abilities.length; ++i) {
-            const ability_key_name = this.data.info.party_data.members[this.selected_char_index].abilities[i];
-            if (ability_key_name in this.data.info.abilities_list) {
-                const ability = this.data.info.abilities_list[ability_key_name];
-                if (ability.is_field_psynergy || ability.effects_outside_battle) {
-                    const x =
-                        TOTAL_BORDER +
-                        PSY_OVERVIEW_WIN_INSIDE_PADDING_H +
-                        Math.ceil(
-                            (counter % PSY_OVERVIEW_WIN_ICONS_PER_LINE) *
-                                (PSY_OVERVIEW_WIN_SPACE_BETWN_ICO + numbers.ICON_WIDTH)
-                        );
-                    const y =
-                        TOTAL_BORDER +
-                        PSY_OVERVIEW_WIN_INSIDE_PADDING_V +
-                        ((counter / PSY_OVERVIEW_WIN_ICONS_PER_LINE) | 0) *
-                            (PSY_OVERVIEW_WIN_SPACE_BETWN_LINE + numbers.ICON_HEIGHT);
-                    this.psynergy_overview_window.create_at_group(x, y, "abilities_icons", {frame: ability_key_name});
-                    ++counter;
-                }
-            }
-        }
+        const char = this.data.info.party_data.members[this.selected_char_index];
+        const abilities = this.psynergy_choose_window.get_all_elements(char) as string[];
+        abilities.forEach((ability_key_name, index) => {
+            const x =
+                TOTAL_BORDER +
+                PSY_OVERVIEW_WIN_INSIDE_PADDING_H +
+                Math.ceil(
+                    (index % PSY_OVERVIEW_WIN_ICONS_PER_LINE) * (PSY_OVERVIEW_WIN_SPACE_BETWN_ICO + numbers.ICON_WIDTH)
+                );
+            const y =
+                TOTAL_BORDER +
+                PSY_OVERVIEW_WIN_INSIDE_PADDING_V +
+                ((index / PSY_OVERVIEW_WIN_ICONS_PER_LINE) | 0) *
+                    (PSY_OVERVIEW_WIN_SPACE_BETWN_LINE + numbers.ICON_HEIGHT);
+            this.psynergy_overview_window.create_at_group(x, y, "abilities_icons", {frame: ability_key_name});
+        });
+        this.psynergy_overview_window.update_text(abilities.length ? "" : "No usable Psynergy.", this.empty_text);
     }
 
     open_char_select() {
@@ -433,18 +449,25 @@ export class MainPsynergyMenu {
         if (!this.chars_menu.is_open) this.chars_menu.open(this.selected_char_index, CharsMenuModes.MENU);
 
         this.chars_menu.select_char(this.selected_char_index);
-        this.chars_menu.grant_control(this.close_menu.bind(this), this.char_choose.bind(this), undefined, [
-            {
-                buttons: Button.L,
-                on_down: this.char_choose.bind(this, true, Button.L),
-                sfx: {down: "menu/positive"},
-            },
-            {
-                buttons: Button.R,
-                on_down: this.char_choose.bind(this, true, Button.R),
-                sfx: {down: "menu/positive"},
-            },
-        ]);
+        const shortcut_sfx = () => (this.has_usable_psynergy(true) ? "menu/positive" : "psynergy/9");
+        this.chars_menu.grant_control(
+            this.close_menu.bind(this),
+            this.char_choose.bind(this),
+            undefined,
+            [
+                {
+                    buttons: Button.L,
+                    on_down: this.char_choose.bind(this, true, Button.L),
+                    sfx: {down: shortcut_sfx},
+                },
+                {
+                    buttons: Button.R,
+                    on_down: this.char_choose.bind(this, true, Button.R),
+                    sfx: {down: shortcut_sfx},
+                },
+            ],
+            () => (this.has_usable_psynergy() ? "menu/positive" : "psynergy/9")
+        );
     }
 
     open_menu(close_callback: Function) {

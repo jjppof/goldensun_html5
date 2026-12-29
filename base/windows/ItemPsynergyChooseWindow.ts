@@ -181,22 +181,25 @@ export class ItemPsynergyChooseWindow {
         return this.is_psynergy_window ? (this.elements[index] as string) : (this.elements[index] as ItemSlot).key_name;
     }
 
+    /** Everything that this window can list for a char. To set a shortcut, only the field psynergies. */
+    get_all_elements(char: MainChar, setting_shortcut: boolean = false): string[] | ItemSlot[] {
+        if (!this.is_psynergy_window) {
+            return char.items.filter(item_obj => item_obj.key_name in this.element_list);
+        }
+        return char.abilities.filter(elem_key_name => {
+            const ability = this.element_list[elem_key_name] as Ability;
+            return ability?.is_field_psynergy || (!setting_shortcut && ability?.effects_outside_battle);
+        });
+    }
+
+    /** Whether there's something to list for a char. Don't open this window if there isn't. */
+    has_elements(char: MainChar, setting_shortcut: boolean = false) {
+        return this.get_all_elements(char, setting_shortcut).length > 0;
+    }
+
     /*Sets the total page number*/
     set_page_number() {
-        let list_length: number;
-        if (this.is_psynergy_window) {
-            list_length = this.char.abilities.filter(elem_key_name => {
-                const ability = this.element_list[elem_key_name] as Ability;
-                return (
-                    elem_key_name in this.element_list &&
-                    (ability.is_field_psynergy || (!this.setting_shortcut && ability.effects_outside_battle))
-                );
-            }).length;
-        } else {
-            list_length = this.char.items.filter(item_obj => {
-                return item_obj.key_name in this.element_list;
-            }).length;
-        }
+        const list_length = this.get_all_elements(this.char, this.setting_shortcut).length;
         this.page_number = (((list_length - 1) / ELEM_PER_PAGE) | 0) + 1;
         if (this.page_index >= this.page_number) {
             this.page_index = this.page_number - 1;
@@ -208,32 +211,11 @@ export class ItemPsynergyChooseWindow {
     /*Adds the items/psynergies to the window*/
     set_elements() {
         this.clear_sprites();
-        this.item_objs = [];
-        if (this.is_psynergy_window) {
-            this.elements = this.char.abilities
-                .filter(elem_key_name => {
-                    const ability = this.element_list[elem_key_name] as Ability;
-                    return (
-                        elem_key_name in this.element_list &&
-                        (ability.is_field_psynergy || (!this.setting_shortcut && ability.effects_outside_battle))
-                    );
-                })
-                .slice(this.page_index * ELEM_PER_PAGE, (this.page_index + 1) * ELEM_PER_PAGE);
-        } else {
-            this.elements = this.char.items
-                .filter(item_obj => {
-                    if (item_obj.key_name in this.element_list) {
-                        this.item_objs.push(item_obj);
-                        return true;
-                    }
-                    return false;
-                })
-                .slice(this.page_index * ELEM_PER_PAGE, (this.page_index + 1) * ELEM_PER_PAGE);
-            this.item_objs = this.item_objs.slice(
-                this.page_index * ELEM_PER_PAGE,
-                (this.page_index + 1) * ELEM_PER_PAGE
-            );
-        }
+        this.elements = this.get_all_elements(this.char, this.setting_shortcut).slice(
+            this.page_index * ELEM_PER_PAGE,
+            (this.page_index + 1) * ELEM_PER_PAGE
+        );
+        this.item_objs = this.is_psynergy_window ? [] : (this.elements as ItemSlot[]);
         if (this.selected_element_index >= this.elements.length) {
             this.selected_element_index = this.elements.length - 1;
             this.move_cursor(CURSOR_X, CURSOR_Y + this.selected_element_index * CURSOR_GAP);
@@ -691,6 +673,14 @@ export class ItemPsynergyChooseWindow {
 
         this.window_open = true;
         this.window_activated = true;
+    }
+
+    /** Lists what another char has. For who opened this window, it's still open. */
+    change_char(char_index: number) {
+        const {close_callback, setting_shortcut} = this;
+        this.close_callback = undefined;
+        this.close();
+        this.open(char_index, close_callback, undefined, undefined, setting_shortcut);
     }
 
     /*Closes this window*/

@@ -8,6 +8,8 @@ import {Button} from "../XGamepad";
 import {HorizontalMenu} from "../support_menus/HorizontalMenu";
 import * as _ from "lodash";
 import {SandFieldPsynergy} from "field_abilities/SandFieldPsynergy";
+import {Battle} from "../battle/Battle";
+import {MainChar} from "../MainChar";
 
 export class MainMenu {
     private static readonly TITLE_WINDOW_WIDTH = 70;
@@ -64,7 +66,7 @@ export class MainMenu {
     private button_press() {
         this.current_index = this.horizontal_menu.selected_button_index;
 
-        switch (this.buttons_keys[this.horizontal_menu.selected_button_index]) {
+        switch (this.horizontal_menu.selected_button_key) {
             case "psynergy":
                 this.button_press_action(this.psynergy_menu);
                 break;
@@ -100,6 +102,8 @@ export class MainMenu {
         }
         this.chars_status_window.update_chars_info();
         this.chars_status_window.show();
+        const has_djinn = MainChar.party_has_djinn(this.data.info.party_data, Battle.MAX_CHARS_IN_BATTLE);
+        this.horizontal_menu.mount_buttons(has_djinn ? [] : ["djinni"]);
         this.horizontal_menu.open();
     }
 

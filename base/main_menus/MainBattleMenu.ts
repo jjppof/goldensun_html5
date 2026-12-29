@@ -86,7 +86,11 @@ export class MainBattleMenu {
             true
         );
 
+        //summons are always shown, even without djinn on standby, since seeing them helps to plan ahead, as in Dark Dawn
         this.inner_buttons_keys = ["attack", "psynergy", "djinni", "summon", "item", "defend"];
+        if (!MainChar.party_has_djinn(this.data.info.party_data, Battle.MAX_CHARS_IN_BATTLE)) {
+            this.inner_buttons_keys = this.inner_buttons_keys.filter(key => key !== "djinni");
+        }
         this.inner_horizontal_menu = new HorizontalMenu(
             this.game,
             this.data,
@@ -158,7 +162,22 @@ export class MainBattleMenu {
         }
     }
 
+    /** Tells that the current char has nothing to choose from. Any button goes back to the menu. */
+    private show_nothing_to_choose(message: string) {
+        this.inner_horizontal_menu.deactivate();
+        this.description_window.open();
+        this.description_window.set_description(message);
+        this.data.control_manager.add_simple_controls(
+            () => {
+                this.description_window.close();
+                this.inner_horizontal_menu.activate();
+            },
+            {sfx: "menu/negative"}
+        );
+    }
+
     inner_button_press() {
+        const char = this.data.info.party_data.members[this.current_char_index];
         switch (this.current_buttons[this.inner_horizontal_menu.selected_button_index]) {
             case "attack":
                 this.inner_horizontal_menu.deactivate(true);
@@ -181,17 +200,27 @@ export class MainBattleMenu {
                 );
                 break;
             case "psynergy":
-                this.on_ability_choose(this.psynergy_window, false, "psynergy");
+                if (this.psynergy_window.get_battle_abilities(char.abilities).length) {
+                    this.on_ability_choose(this.psynergy_window, false, "psynergy");
+                } else {
+                    this.show_nothing_to_choose("You have no Psynergy.");
+                }
                 break;
             case "djinni":
-                this.on_ability_choose(this.djinn_window, true, "djinni", this.psynergy_window);
+                if (char.djinni.length) {
+                    this.on_ability_choose(this.djinn_window, true, "djinni", this.psynergy_window);
+                } else {
+                    this.show_nothing_to_choose("You have no Djinn.");
+                }
                 break;
             case "summon":
                 this.on_ability_choose(this.summon_window, true, "summon", this.djinni_already_used);
                 break;
             case "item":
-                if (this.data.info.party_data.members[this.current_char_index].items.length) {
+                if (char.items.length) {
                     this.on_ability_choose(this.item_window, false, "item");
+                } else {
+                    this.show_nothing_to_choose("You have no items.");
                 }
                 break;
             case "defend":

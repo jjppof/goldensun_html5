@@ -73,7 +73,9 @@ export class BattleStatusItems extends StatusComponent {
         this.select_option();
 
         const chosen_item = zero_items ? null : this.char_items[this.current_col][this.current_line];
-        this.update_description(zero_items ? "" : this.data.info.items_list[chosen_item.key_name].description);
+        this.update_description(
+            zero_items ? "You have no items." : this.data.info.items_list[chosen_item.key_name].description
+        );
     }
 
     public on_left() {

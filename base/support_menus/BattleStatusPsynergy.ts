@@ -70,13 +70,17 @@ export class BattleStatusPsynergy extends StatusComponent {
     }
 
     public on_change() {
-        if (!this.battle_abilities[this.current_col][this.current_line])
+        const zero_abilities = this.battle_abilities.length === 0;
+        if (zero_abilities) {
+            this.current_line = this.current_col = 0;
+        } else if (!this.battle_abilities[this.current_col][this.current_line]) {
             this.current_line = this.battle_abilities[this.current_col].length - 1;
+        }
 
         this.select_option();
 
-        const chosen_ability = this.battle_abilities[this.current_col][this.current_line];
-        this.update_description(chosen_ability.description);
+        const chosen_ability = zero_abilities ? null : this.battle_abilities[this.current_col][this.current_line];
+        this.update_description(zero_abilities ? "You have no Psynergy." : chosen_ability.description);
     }
 
     public on_left() {
@@ -104,6 +108,7 @@ export class BattleStatusPsynergy extends StatusComponent {
     }
 
     public on_up() {
+        if (this.battle_abilities.length === 0) return;
         if (this.battle_abilities[this.current_col].length <= 1) return;
 
         if (this.current_line === 0) {
@@ -122,6 +127,7 @@ export class BattleStatusPsynergy extends StatusComponent {
     }
 
     public on_down() {
+        if (this.battle_abilities.length === 0) return;
         if (this.battle_abilities[this.current_col].length <= 1) return;
 
         if (this.current_line + 1 === this.battle_abilities[this.current_col].length) {
@@ -149,7 +155,7 @@ export class BattleStatusPsynergy extends StatusComponent {
         if (!this.battle_abilities[this.current_col]) this.current_col = this.battle_abilities.length - 1;
         const abilities = this.battle_abilities[this.current_col];
 
-        abilities.forEach((ability, index) => {
+        abilities?.forEach((ability, index) => {
             const icon_key = ability.key_name;
             const name = ability.name;
             const pp_cost = ability.pp_cost;

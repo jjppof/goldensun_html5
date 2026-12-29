@@ -62,6 +62,13 @@ export class BattleStatusDjinn extends StatusComponent {
     }
 
     public on_change() {
+        if (this.char_djinn.length === 0) {
+            this.current_line = this.current_col = 0;
+            this.select_option();
+            this.update_description("You have no Djinn.");
+            return;
+        }
+
         if (!this.char_djinn[this.current_col]) this.current_col = this.char_djinn.length - 1;
 
         if (!this.char_djinn[this.current_col][this.current_line])
@@ -100,6 +107,7 @@ export class BattleStatusDjinn extends StatusComponent {
     }
 
     public on_up() {
+        if (this.char_djinn.length === 0) return;
         if (this.char_djinn[this.current_col].length <= 1) return;
 
         if (this.current_line === 0) {
@@ -118,6 +126,7 @@ export class BattleStatusDjinn extends StatusComponent {
     }
 
     public on_down() {
+        if (this.char_djinn.length === 0) return;
         if (this.char_djinn[this.current_col].length <= 1) return;
 
         if (this.current_line + 1 === this.char_djinn[this.current_col].length) {

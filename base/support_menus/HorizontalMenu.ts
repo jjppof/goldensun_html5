@@ -44,6 +44,7 @@ export class HorizontalMenu {
 
     public group: Phaser.Group;
     public buttons: {
+        key: string;
         sprite: Phaser.Sprite;
         title: string;
     }[];
@@ -139,8 +140,17 @@ export class HorizontalMenu {
         this.data.control_manager.add_controls(controls, {loop_config: {horizontal: true}});
     }
 
-    mount_buttons(filtered_buttons: string[] = []) {
-        const buttons = this.buttons_keys.filter(key => !filtered_buttons.includes(key));
+    /** The key of the selected button. */
+    get selected_button_key() {
+        return this.buttons[this.selected_button_index].key;
+    }
+
+    /**
+     * Creates the buttons again.
+     * @param hidden_buttons the keys of the ones that aren't shown.
+     */
+    mount_buttons(hidden_buttons: string[] = []) {
+        const buttons = this.buttons_keys.filter(key => !hidden_buttons.includes(key));
         this.buttons_number = buttons.length;
         const total_width =
             BUTTON_WIDTH * this.buttons_number + this.title_window_width + (numbers.OUTSIDE_BORDER_WIDTH << 1) + 2;
@@ -158,8 +168,9 @@ export class HorizontalMenu {
         this.buttons = new Array(this.buttons_number);
         for (let i = 0; i < this.buttons_number; ++i) {
             this.buttons[i] = {
+                key: buttons[i],
                 sprite: this.group.create(0, 0, "buttons", buttons[i]),
-                title: this.titles[i],
+                title: this.titles[this.buttons_keys.indexOf(buttons[i])],
             };
             this.buttons[i].sprite.anchor.setTo(0.5, 1);
             this.buttons[i].sprite.centerX = (BUTTON_WIDTH * (i + 0.5)) | 0;

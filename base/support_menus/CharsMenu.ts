@@ -368,6 +368,27 @@ export class CharsMenu {
         }
     }
 
+    /**
+     * Selects the closest char, in one direction, that fulfills a condition. If there's no other one, nothing changes.
+     * @param step 1 to look for it in the next chars, or -1 in the previous ones.
+     */
+    select_closest_char(step: number, condition: (char: MainChar) => boolean) {
+        const {members} = this.data.info.party_data;
+        const index = this.current_line * MAX_PER_LINE + this.selected_index;
+        for (let distance = 1; distance < members.length; ++distance) {
+            const new_index = (index + step * distance + members.length) % members.length;
+            if (!condition(members[new_index])) continue;
+
+            const new_line = (new_index / MAX_PER_LINE) | 0;
+            if (new_line === this.current_line) {
+                this.select_char(new_index % MAX_PER_LINE);
+            } else {
+                this.change_line(new_line, new_index % MAX_PER_LINE);
+            }
+            return;
+        }
+    }
+
     swap_next() {
         if (
             this.selected_index === this.lines[this.current_line].length - 1 &&

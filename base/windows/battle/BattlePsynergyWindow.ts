@@ -284,12 +284,13 @@ export class BattlePsynergyWindow {
         }
     }
 
+    /** From a list of abilities, gets the ones that can be used in battle. */
+    get_battle_abilities(abilities: string[]) {
+        return abilities.filter(key_name => this.data.info.abilities_list[key_name]?.is_battle_ability);
+    }
+
     set_abilities() {
-        this.current_abilities = this.char.abilities.filter(key_name => {
-            return (
-                key_name in this.data.info.abilities_list && this.data.info.abilities_list[key_name].is_battle_ability
-            );
-        });
+        this.current_abilities = this.get_battle_abilities(this.char.abilities);
         this.all_abilities = this.current_abilities;
         if (this.expanded) {
             const preview_values = this.char.preview_djinn_change(
@@ -297,12 +298,7 @@ export class BattlePsynergyWindow {
                 this.djinni.map(d => d.key_name),
                 this.next_djinni_status
             );
-            this.next_abilities = preview_values.abilities.filter(key_name => {
-                return (
-                    key_name in this.data.info.abilities_list &&
-                    this.data.info.abilities_list[key_name].is_battle_ability
-                );
-            });
+            this.next_abilities = this.get_battle_abilities(preview_values.abilities);
             let current_set = new Set(this.current_abilities);
             let next_set = new Set(this.next_abilities);
             this.gained_abilities = [...next_set].filter(x => !current_set.has(x));

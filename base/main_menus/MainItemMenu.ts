@@ -38,6 +38,9 @@ const ARRANGE_WINDOW_Y = 104;
 const ARRANGE_WINDOW_WIDTH = 132;
 const ARRANGE_WINDOW_HEIGHT = 28;
 
+const EMPTY_TEXT_X = 16;
+const EMPTY_TEXT_Y = 32;
+
 const TOTAL_BORDER = numbers.INSIDE_BORDER_WIDTH + numbers.OUTSIDE_BORDER_WIDTH;
 const ITEM_OVERVIEW_WIN_INSIDE_PADDING_H = 11;
 const ITEM_OVERVIEW_WIN_INSIDE_PADDING_V = 12;
@@ -79,6 +82,8 @@ export class MainItemMenu {
     public details_window: Window;
     public arrange_window: Window;
     public item_overview_window: Window;
+    /** What the overview says about a char without items. */
+    public empty_text: TextObj;
     public gear_overview_window: Window;
     public gear_overview_items: {
         weapon: {item_obj: ItemObj; text_obj: TextObj};
@@ -142,6 +147,7 @@ export class MainItemMenu {
             ITEM_OVERVIEW_WIN_WIDTH,
             ITEM_OVERVIEW_WIN_HEIGHT
         );
+        this.empty_text = this.item_overview_window.set_text_in_position("", EMPTY_TEXT_X, EMPTY_TEXT_Y);
         this.gear_overview_window = new Window(
             this.game,
             ITEM_OVERVIEW_WIN_X,
@@ -247,14 +253,18 @@ export class MainItemMenu {
             this.set_description_window_text(this.item_options_window.item.description, true);
         } else {
             if (this.item_choose_window.window_open && !this.item_options_window.window_open) {
-                this.item_choose_window.close();
-                this.item_choose_window.open(this.chars_menu.selected_index);
+                this.item_choose_window.change_char(this.chars_menu.selected_index);
             }
         }
     }
 
+    /** Whether the selected char has any item. */
+    has_items() {
+        return this.item_choose_window.has_elements(this.data.info.party_data.members[this.selected_char_index]);
+    }
+
     char_choose() {
-        if (this.data.info.party_data.members[this.selected_char_index].items.length === 0) {
+        if (!this.has_items()) {
             this.open_char_select();
             return;
         }
@@ -283,6 +293,9 @@ export class MainItemMenu {
             );
         }
 
+        const change_char = (step: number) => {
+            this.chars_menu.select_closest_char(step, char => this.item_choose_window.has_elements(char));
+        };
         this.item_choose_window.grant_control(
             this.open_char_select.bind(this),
             () => {
@@ -295,8 +308,8 @@ export class MainItemMenu {
 
                 this.item_choose(selected_item as Item, selected_item_obj);
             },
-            this.chars_menu.next_char.bind(this.chars_menu),
-            this.chars_menu.previous_char.bind(this.chars_menu)
+            () => change_char(1),
+            () => change_char(-1)
         );
     }
 
@@ -371,7 +384,7 @@ export class MainItemMenu {
             this.description_window.clean_text_tween();
             this.description_window.reset_text_position(this.description_window_text);
         }
-        if (this.choosing_item || force) {
+        if (description !== undefined && (this.choosing_item || force)) {
             this.item_choose_window.set_description_window_text(
                 this.description_window,
                 this.description_window_text,
@@ -388,6 +401,7 @@ export class MainItemMenu {
 
     set_item_icons() {
         this.item_overview_window.destroy_all_internal_groups();
+        this.item_overview_window.update_text(this.has_items() ? "" : "You have no items.", this.empty_text);
         let counter = 0;
         for (let i = 0; i < this.data.info.party_data.members[this.selected_char_index].items.length; ++i) {
             const item_obj = this.data.info.party_data.members[this.selected_char_index].items[i];
@@ -428,6 +442,10 @@ export class MainItemMenu {
         if (this.item_choose_window.window_open) this.item_choose_window.close();
         if (this.item_change_stats_window.window_open) this.item_change_stats_window.close();
 
+        this.choosing_item = false;
+        this.set_guide_window_text();
+        this.set_description_window_text();
+
         if (!this.item_overview_window.open) this.item_overview_window.show(undefined, false);
         if (!this.arrange_window.open) this.arrange_window.show(undefined, false);
         if (!this.chars_menu.is_open) this.chars_menu.open(this.selected_char_index, CharsMenuModes.MENU);
@@ -435,19 +453,26 @@ export class MainItemMenu {
         this.shift_item_overview(false);
 
         this.chars_menu.select_char(this.selected_char_index);
-        this.chars_menu.grant_control(this.close_menu.bind(this), this.char_choose.bind(this), false, [
-            {
-                buttons: [Button.L, Button.A],
-                on_down: this.sort_items.bind(this),
-                halt: true,
-                sfx: {down: "menu/positive"},
-            },
-            {
-                buttons: [Button.R],
-                on_down: this.set_gear_window.bind(this),
-                on_up: this.close_gear_window.bind(this),
-            },
-        ]);
+        this.chars_menu.activate();
+        this.chars_menu.grant_control(
+            this.close_menu.bind(this),
+            this.char_choose.bind(this),
+            false,
+            [
+                {
+                    buttons: [Button.L, Button.A],
+                    on_down: this.sort_items.bind(this),
+                    halt: true,
+                    sfx: {down: "menu/positive"},
+                },
+                {
+                    buttons: [Button.R],
+                    on_down: this.set_gear_window.bind(this),
+                    on_up: this.close_gear_window.bind(this),
+                },
+            ],
+            () => (this.has_items() ? "menu/positive" : "psynergy/9")
+        );
     }
 
     sort_items() {

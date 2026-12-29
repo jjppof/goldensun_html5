@@ -70,6 +70,14 @@ export class MainStatusPsynergy extends StatusComponent {
     }
 
     public on_change() {
+        if (this.ability_pages.length === 0) {
+            this.current_line = this.current_col = 0;
+            this.select_option();
+            this.update_description("You have no Psynergy.");
+            this.window.update_text("", this.use_text);
+            return;
+        }
+
         if (!this.ability_pages[this.current_col][this.current_line])
             this.current_line = this.ability_pages[this.current_col].length - 1;
 
@@ -110,6 +118,7 @@ export class MainStatusPsynergy extends StatusComponent {
     }
 
     public on_up() {
+        if (this.ability_pages.length === 0) return;
         if (this.ability_pages[this.current_col].length <= 1) return;
 
         const len = this.ability_pages[this.current_col].length;
@@ -119,6 +128,7 @@ export class MainStatusPsynergy extends StatusComponent {
     }
 
     public on_down() {
+        if (this.ability_pages.length === 0) return;
         if (this.ability_pages[this.current_col].length <= 1) return;
 
         const len = this.ability_pages[this.current_col].length;
@@ -134,7 +144,7 @@ export class MainStatusPsynergy extends StatusComponent {
 
         const abilities = this.ability_pages[this.current_col];
 
-        abilities.forEach((ability, index) => {
+        abilities?.forEach((ability, index) => {
             const icon_key = ability.key_name;
             const name = ability.name;
             const pp_cost = ability.pp_cost;

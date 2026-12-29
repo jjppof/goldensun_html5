@@ -102,7 +102,9 @@ export class MainStatusItems extends StatusComponent {
         }
 
         (this.manager as MainStatusMenu).update_eq_highlight(eq_highlight);
-        this.update_description(zero_items ? "" : this.data.info.items_list[chosen_item.key_name].description);
+        this.update_description(
+            zero_items ? "You have no items." : this.data.info.items_list[chosen_item.key_name].description
+        );
     }
 
     public on_left() {
