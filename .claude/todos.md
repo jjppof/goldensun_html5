@@ -7,14 +7,8 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 ## Bugs that the demo's content can trigger
 
 1. **The shop logs errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
-
-## Bugs that need content the demo doesn't have
-
-2. **When a poisoned enemy fails to run away, its poison overlaps with the next action.** `flee()` in `Battle.ts` already goes on with the battle, and the poison comes after it. The Jupiter Djinn Kite can run away, but nothing in the demo poisons.
-3. **`variation_on_final_result` changes the quantity and not the result.** With `times`, the random part multiplies: 100 HP times 1.1 gives 110, 210, 310 or 409 instead of 110 to 113. See `apply_general_value()` in `Effect.ts`.
-4. **Enemies keep trying to use a broken item.** `roll_action()` in `EnemyAI.ts` doesn't check it, so they waste their turns.
-5. **At the last level of its experience curve, a char needs "NaN" points for the next one.** See `on_change()` in `MainStatusStatistics.ts` and `BattleStatusStatistics.ts`. In the demo, the level limit comes before.
-6. **The Psynergy menu breaks with a char that has nothing to use outside of battle.** Opening its list throws an error in `set_element_tween()` of `ItemPsynergyChooseWindow.ts`, and the menu stops answering. In the demo, everyone always has something.
+2. **Who acts twice in a round can use the same Djinni both times**, as Kite allows. In the original games, choosing it again plays the error sound and says "Cannot use the same Djinni twice.".
+3. **The Aura Gloves do nothing when they're used.** In `items_db.json`, their ability (`aura_gloves`, that raises the resistances) is in `unleash_ability` instead of `use_ability`.
 
 ## Types
 
@@ -54,4 +48,4 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
   - Maps: `collision_embedded`, `collision_key_names` and `collision_files`
   - Init: `force_desired_fps`, `initial_shortcuts`, `azerty_inputs`, `gamepad` and `gamepad_*`
   - Battle animations: the ones in "Properties that aren't on the wiki" of `.claude/specs/battle-animations.md`
-- Remove or correct the ones the engine doesn't read: `trails_mode`, `force_stage_update`, `bringToFront` (it's `bringToTop`) and `sufix` (it's `suffix`).
+- Remove or correct the ones the engine doesn't read: `trails_mode`, `force_stage_update`, `bringToFront` (it's `bringToTop`) and `sufix` (it's `suffix`). The effect types `flee` and `encounters` don't do anything either: remove them, or make them work.

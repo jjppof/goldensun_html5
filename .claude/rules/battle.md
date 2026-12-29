@@ -10,6 +10,8 @@ paths:
 
 - `Battle.ts` runs a fight and `BattleAnimationTester.ts` plays single animations. Both extend `BattleBase.ts`.
 - Damage and effects change the characters' stats before the animation plays. Only the display catches up afterwards.
+- An enemy that got away stays in `enemies_info` with `fled`, and it isn't downed. Check both to know who is still fighting.
+- `check_phases()` starts the next action at once, so call it when everything about the current one is over, also the damage of its poison.
 - `help/docs/battle_mechanics.txt` explains the original game's formulas. It is long, so search it.
 
 ## Battle animations
