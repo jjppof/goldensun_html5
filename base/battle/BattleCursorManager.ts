@@ -56,17 +56,6 @@ export class BattleCursorManager {
                 party_count = this.stage.enemies_count;
                 party_info = this.stage.enemies_info;
                 break;
-
-            case ability_target_types.USER:
-                party_count =
-                    this.ability_caster.fighter_type === fighter_types.ALLY
-                        ? this.stage.allies_count
-                        : this.stage.enemies_count;
-                party_info =
-                    this.ability_caster.fighter_type === fighter_types.ALLY
-                        ? this.stage.allies_info
-                        : this.stage.enemies_info;
-                break;
         }
 
         const targets = _.zipWith(
@@ -89,11 +78,19 @@ export class BattleCursorManager {
             }
         );
 
-        if (this.target_type === ability_target_types.USER) {
-            this.choosing_targets_callback(targets);
-        } else {
-            this.choosing_targets_finished(targets);
-        }
+        this.choosing_targets_finished(targets);
+    }
+
+    /** Sets the caster as the only target, for the abilities that don't let choose. */
+    private set_caster_as_target() {
+        const party_info =
+            this.ability_caster.fighter_type === fighter_types.ALLY ? this.stage.allies_info : this.stage.enemies_info;
+        const targets: Target[] = party_info.map(info => ({
+            dodged: false,
+            magnitude: info.instance === this.ability_caster ? 1 : null,
+            target: info,
+        }));
+        this.choosing_targets_callback(targets);
     }
 
     private next_target() {
@@ -381,7 +378,7 @@ export class BattleCursorManager {
 
         this.target_type = target_type;
         if (this.target_type === ability_target_types.USER) {
-            this.set_targets();
+            this.set_caster_as_target();
         } else {
             this.game.add
                 .tween(this.stage.battle_group)

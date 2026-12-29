@@ -34,6 +34,8 @@ export type PlayerAbility = {
     battle_animation_key?: string;
     item_slot?: ItemSlot;
     cast_animation_type?: string;
+    /** Whether its effects of the start of the round were already applied. */
+    has_started?: boolean;
 };
 
 export type PlayerAbilities = {[char_key_name: string]: PlayerAbility[]};

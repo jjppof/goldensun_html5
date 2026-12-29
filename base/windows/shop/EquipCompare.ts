@@ -191,9 +191,10 @@ export class EquipCompare {
         this.cant_equip_text.text.visible = false;
         this.cant_equip_text.shadow.visible = false;
 
-        const slot = item_equip_slot[this.data.info.items_list[this.selected_item].type];
+        const item = this.data.info.items_list[this.selected_item];
+        const slot = item_equip_slot[item.type];
         const char_current_item = this.selected_char.equip_slots[slot]?.key_name;
-        const new_stats = this.selected_char.preview_stats_with_item_equipped(this.selected_item);
+        const new_stats = this.selected_char.preview_stats_with_item_equipped(slot, item);
 
         [effect_types.ATTACK, effect_types.DEFENSE, effect_types.AGILITY].forEach(effect_type => {
             const stat = effect_type_stat[effect_type];

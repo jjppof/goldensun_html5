@@ -4,11 +4,9 @@ import {TextObj, Window} from "../Window";
 import * as numbers from "../magic_numbers";
 import {GoldenSun} from "../GoldenSun";
 import {CharsMenu, CharsMenuModes} from "../support_menus/CharsMenu";
-import {Ability} from "../Ability";
+import {Ability, ability_ranges} from "../Ability";
 import {AdvanceButton, Button} from "../XGamepad";
-import {ability_types} from "../Ability";
-import {effect_types} from "../Effect";
-import {main_stats} from "../Player";
+import {MainChar} from "../MainChar";
 
 const GUIDE_WINDOW_X = 104;
 const GUIDE_WINDOW_Y = 0;
@@ -245,7 +243,7 @@ export class MainPsynergyMenu {
             },
             this.chars_menu.next_char.bind(this.chars_menu),
             this.chars_menu.previous_char.bind(this.chars_menu),
-            setting_shortcut ? "psynergy/5" : undefined
+            setting_shortcut ? "psynergy/5" : this.get_sfx_on_psynergy_choose.bind(this)
         );
     }
 
@@ -274,6 +272,11 @@ export class MainPsynergyMenu {
         } else if (ability.effects_outside_battle) {
             const this_char = this.data.info.party_data.members[this.selected_char_index];
             const current_char_index = this.selected_char_index;
+            if (this.is_for_the_whole_party(ability)) {
+                //there's no one to choose
+                this.use_psynergy(ability, this_char, this_char);
+                return;
+            }
             const grant_char_menu_control = () => {
                 this.chars_menu.grant_control(
                     () => {
@@ -284,32 +287,7 @@ export class MainPsynergyMenu {
                     () => {
                         const dest_char =
                             this.chars_menu.lines[this.chars_menu.current_line][this.chars_menu.selected_index];
-                        const ability_used = this.psynergy_choose_window.cast_ability(
-                            this_char,
-                            dest_char,
-                            ability,
-                            this.description_window,
-                            this.description_window_text
-                        );
-                        if (ability_used) {
-                            this_char.current_pp -= ability.pp_cost;
-                            this.data.cursor_manager.hide();
-                            this.data.control_manager.add_controls([
-                                {
-                                    buttons: Button.A,
-                                    on_down: () => {
-                                        this.choosing_psynergy = false;
-                                        this.set_description_window_text();
-                                        this.choosing_psynergy = true;
-                                        this.selected_ability = null;
-                                        this.choosing_target = false;
-                                        this.char_change(undefined, current_char_index);
-                                        this.char_choose();
-                                    },
-                                    sfx: {down: "menu/positive_3"},
-                                },
-                            ]);
-                        } else {
+                        if (!this.use_psynergy(ability, this_char, dest_char)) {
                             grant_char_menu_control();
                         }
                     },
@@ -327,6 +305,61 @@ export class MainPsynergyMenu {
         } else {
             this.char_choose();
         }
+    }
+
+    /** Whether a psynergy is used on everyone as soon as it's chosen. */
+    is_for_the_whole_party(ability: Ability) {
+        return (
+            ability.effects_outside_battle &&
+            ability.range === ability_ranges.ALL &&
+            !(ability.key_name in this.data.info.field_abilities_list)
+        );
+    }
+
+    /**
+     * Uses a psynergy on a char, or on the whole party if that's its range. After that, it goes back to the psynergy list.
+     * @returns whether it was used. If not, the controls don't change.
+     */
+    use_psynergy(ability: Ability, caster: MainChar, dest_char: MainChar) {
+        const caster_index = this.data.info.party_data.members.indexOf(caster);
+        const was_used =
+            caster.current_pp >= ability.pp_cost &&
+            this.psynergy_choose_window.cast_ability(
+                caster,
+                dest_char,
+                ability,
+                this.description_window,
+                this.description_window_text
+            );
+        if (!was_used) return false;
+
+        caster.current_pp -= ability.pp_cost;
+        this.basic_info_window.set_char_basic_stats(dest_char);
+        this.data.cursor_manager.hide();
+        this.data.control_manager.add_controls([
+            {
+                buttons: Button.A,
+                on_down: () => {
+                    this.choosing_psynergy = false;
+                    this.set_description_window_text();
+                    this.choosing_psynergy = true;
+                    this.selected_ability = null;
+                    this.choosing_target = false;
+                    this.char_change(undefined, caster_index);
+                    this.char_choose();
+                },
+                sfx: {down: "menu/positive_3"},
+            },
+        ]);
+        return true;
+    }
+
+    get_sfx_on_psynergy_choose() {
+        const {element_list, elements, selected_element_index} = this.psynergy_choose_window;
+        const ability = element_list[elements[selected_element_index] as string] as Ability;
+        const caster = this.data.info.party_data.members[this.selected_char_index];
+        if (!this.is_for_the_whole_party(ability) || caster.current_pp < ability.pp_cost) return "menu/positive";
+        return this.get_sfx_on_psynergy_use(ability);
     }
 
     get_sfx_on_psynergy_use(ability: Ability) {

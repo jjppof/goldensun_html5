@@ -471,9 +471,24 @@ export class Battle extends BattleBase {
             await this.set_action_animation_settings(action, ability);
         }
 
+        for (const action of this.turns_actions) {
+            await this.apply_round_start_effects(action);
+        }
+
         await promised_wait(this.game, 500);
         this.battle_phase = battle_phases.COMBAT;
         this.check_phases();
+    }
+
+    /** Applies the effects of an action that work before its turn, such as the protection of Defend. */
+    async apply_round_start_effects(action: PlayerAbility) {
+        const ability = this.data.info.abilities_list[action.key_name];
+        const effects = ability?.effects.filter(effect => effect.usage === effect_usages.BATTLE_ROUND_START);
+        if (!effects?.length || action.caster.is_paralyzed(true) || (action.caster as Enemy).fled) {
+            return;
+        }
+        action.has_started = true;
+        await this.show_on_stage(this.apply_effects(action, ability, effects).messages);
     }
 
     async set_action_animation_settings(action: PlayerAbility, ability: Ability) {
@@ -739,7 +754,11 @@ export class Battle extends BattleBase {
         //an effect that downs its targets at once goes with the damage, since they don't take it
         const does_damage = ![ability_types.UTILITY, ability_types.EFFECT_ONLY].includes(ability.type);
         const [downing_effects, on_use_effects] = _.partition(
-            ability.effects.filter(effect => effect.usage === effect_usages.ON_USE),
+            ability.effects.filter(effect => {
+                //an ability that was chosen after the start of the round applies now what it had to apply then
+                const is_late = effect.usage === effect_usages.BATTLE_ROUND_START && !action.has_started;
+                return effect.usage === effect_usages.ON_USE || is_late;
+            }),
             effect => does_damage && Effect.downs(effect) && !effect.on_caster
         );
 
@@ -931,11 +950,7 @@ export class Battle extends BattleBase {
             );
 
             if (damage >= 0) {
-                target_instance.effects.forEach(effect => {
-                    if (effect.type === effect_types.DAMAGE_MODIFIER) {
-                        damage = effect.apply_effect(damage).after;
-                    }
-                });
+                damage = this.modify_damage(damage, target_instance);
             }
             if ([ability_types.ADDED_DAMAGE, ability_types.MULTIPLIER].includes(ability.type)) {
                 damage = Math.max(damage, 1); //an attack always does some damage
@@ -946,6 +961,14 @@ export class Battle extends BattleBase {
             const previous_value = target_instance[current_property];
             target_instance[current_property] = _.clamp(previous_value - damage, 0, target_instance[max_property]);
             const issued_damage = previous_value - target_instance[current_property];
+
+            if (ability.affects_pp && damage > 0) {
+                if (issued_damage === 0) {
+                    messages.push({msg: `But it has no effect on ${target_instance.name}!`});
+                    continue;
+                }
+                damage = issued_damage; //the log only counts the PP that the target had
+            }
 
             messages.push({
                 msg: this.battle_log.get_damage_message(damage, target_instance, ability.affects_pp),
@@ -965,22 +988,24 @@ export class Battle extends BattleBase {
                     const effect_result = damage_input_effect.apply_effect(issued_damage);
 
                     if (
+                        effect_result &&
                         [effect_types.CURRENT_HP, effect_types.CURRENT_PP].includes(damage_input_effect.sub_effect.type)
                     ) {
-                        const effect_damage = effect_result.before - effect_result.after;
+                        const {before, after, is_loss} = effect_result;
+                        const is_pp = damage_input_effect.sub_effect.type === effect_types.CURRENT_PP;
 
-                        if (effect_damage !== 0) {
+                        //who gets HP or PP is told even when it was already full
+                        if (!is_loss || before !== after) {
+                            const change_msg = is_loss
+                                ? this.battle_log.get_damage_message(before - after, player, is_pp)
+                                : this.battle_log.get_recovery_message(after - before, player, is_pp);
                             const msg = damage_input_effect.custom_msg
                                 ? Effect.parse_effect_custom_msg(
                                       damage_input_effect.custom_msg,
                                       target_instance.name,
                                       action.caster.name
                                   )
-                                : this.battle_log.get_damage_message(
-                                      effect_damage,
-                                      player,
-                                      damage_input_effect.sub_effect.type === effect_types.CURRENT_PP
-                                  );
+                                : change_msg;
                             messages.push({
                                 msg: msg,
                                 defeated: player.current_hp === 0 ? player : undefined,
@@ -1007,6 +1032,16 @@ export class Battle extends BattleBase {
         }
 
         return {messages: messages, haunt_damage: haunt_damage};
+    }
+
+    /** Applies what changes the damage that a target takes. Its protections don't add up: only the best one counts. */
+    modify_damage(damage: number, target: Enemy | MainChar) {
+        const modifiers = target.effects.filter(effect => effect.type === effect_types.DAMAGE_MODIFIER);
+        const [protections, others] = _.partition(modifiers, effect => effect.apply_effect(damage).after < damage);
+        others.forEach(effect => {
+            damage = effect.apply_effect(damage).after;
+        });
+        return Math.min(damage, ...protections.map(effect => effect.apply_effect(damage).after));
     }
 
     /** Rolls whether a target that was hit wakes up. It can't in the same round that it fell asleep. */
@@ -1065,6 +1100,8 @@ export class Battle extends BattleBase {
             action.djinn_key_name = "";
             action.item_slot = undefined;
             action.battle_animation_key = "no_animation";
+            action.has_started = false;
+            action.targets = [{magnitude: 1, target: {instance: action.caster, battle_key: action.caster_battle_key}}];
             return true;
         }
         return false;
@@ -1076,7 +1113,8 @@ export class Battle extends BattleBase {
         //rerolls enemy ability
         if (
             action.caster.fighter_type === fighter_types.ENEMY &&
-            !this.data.info.abilities_list[action.key_name].priority_move
+            !this.data.info.abilities_list[action.key_name].priority_move &&
+            !action.has_started
         ) {
             Object.assign(
                 action,
@@ -1496,6 +1534,8 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 } else {
                     target_instance.remove_effect(effect);
                 }
+                //there was nothing left to take away
+                if (changes.is_loss && changes.before === changes.after) return null;
                 const change_msg = changes.is_loss
                     ? this.battle_log.get_damage_message(changes.before - changes.after, target_instance, is_pp)
                     : this.battle_log.get_recovery_message(changes.after - changes.before, target_instance, is_pp);
@@ -1545,13 +1585,12 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 target_instance.set_effect_turns_count(turns_effect, turns_effect.turns_quantity, false);
                 return [{msg: `${target_instance.name} readies for action!`}];
 
-            case effect_types.COUNTER_STRIKE:
-                this.data.logger.log_message('"counter_strike" effect is not available yet.');
-                return [];
-
-            default:
-                this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
-                if (effect_obj.type !== effect_types.DAMAGE_MODIFIER || !effect_obj.custom_msg) return [];
+            case effect_types.DAMAGE_MODIFIER:
+                if (!Effect.takes_hold(effect_obj, action.caster, target_instance, ability, target_info.magnitude)) {
+                    return null;
+                }
+                this.on_going_effects.push(target_instance.add_effect(Effect.roll_dice(effect_obj), ability).effect);
+                if (!effect_obj.custom_msg) return [];
                 return [
                     {
                         msg: Effect.parse_effect_custom_msg(
@@ -1561,6 +1600,14 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                         ),
                     },
                 ];
+
+            case effect_types.COUNTER_STRIKE:
+                this.data.logger.log_message('"counter_strike" effect is not available yet.');
+                return [];
+
+            default:
+                this.on_going_effects.push(target_instance.add_effect(effect_obj, ability, true).effect);
+                return [];
         }
     }
 

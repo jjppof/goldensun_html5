@@ -4,7 +4,7 @@ import {GoldenSun} from "../GoldenSun";
 import {Button} from "../XGamepad";
 import {ItemSlot, MainChar} from "../MainChar";
 import {CursorManager, PointVariants} from "../utils/CursorManager";
-import {Ability, ability_types} from "../Ability";
+import {Ability, ability_ranges, ability_types} from "../Ability";
 import {BattleFormulas} from "../battle/BattleFormulas";
 import {main_stats, permanent_status} from "../Player";
 import {Effect, effect_types} from "../Effect";
@@ -385,7 +385,7 @@ export class ItemPsynergyChooseWindow {
         on_select: Function,
         next_char?: Function,
         previous_char?: Function,
-        confirm_sfx?: string
+        confirm_sfx?: string | (() => string)
     ) {
         const controls = [
             {buttons: Button.LEFT, on_down: this.previous_page.bind(this), sfx: {down: "menu/move"}},
@@ -434,6 +434,22 @@ export class ItemPsynergyChooseWindow {
         }
     }
 
+    /** The chars that receive an ability used outside of battle: the chosen one or the whole party. */
+    private get_receivers(ability: Ability, dest_char: MainChar) {
+        return ability.range === ability_ranges.ALL ? this.data.info.party_data.members : [dest_char];
+    }
+
+    /** Whether a healing ability has something to recover on a char. */
+    private can_be_healed(ability: Ability, char: MainChar) {
+        const is_full = ability.affects_pp ? char.current_pp >= char.max_pp : char.current_hp >= char.max_hp;
+        return !is_full && !char.is_downed();
+    }
+
+    /**
+     * Uses an ability outside of battle, and tells what it did in the description window.
+     * @param dest_char the char that receives it. If its range is "all", the whole party does.
+     * @returns whether it did something. If not, it shouldn't take PP nor items.
+     */
     cast_ability(
         caster: MainChar,
         dest_char: MainChar,
@@ -441,6 +457,28 @@ export class ItemPsynergyChooseWindow {
         description_window: Window,
         description_window_text: TextObj
     ) {
+        const receivers = this.get_receivers(ability, dest_char);
+        const results = receivers.map(char => this.apply_ability(caster, char, ability));
+        const was_used = results.some(result => result.was_used);
+        //if it did nothing, it tells why with someone who is standing
+        const standing_index = Math.max(
+            receivers.findIndex(char => !char.is_downed()),
+            0
+        );
+        let {description} = results.find(result => result.was_used) ?? results[standing_index];
+        if (was_used && ability.type === ability_types.HEALING && ability.range === ability_ranges.ALL) {
+            description = `Everyone recovered ${ability.affects_pp ? "PP" : "HP"}!`;
+        }
+        this.set_description_window_text(description_window, description_window_text, description, was_used);
+        return was_used;
+    }
+
+    /** Applies an ability to a char outside of battle, and gets what has to be said about it. */
+    private apply_ability(
+        caster: MainChar,
+        dest_char: MainChar,
+        ability: Ability
+    ): {was_used: boolean; description: string} {
         if (ability.type === ability_types.HEALING) {
             //outside of battle, healing has no random part
             const healer = this.is_psynergy_window ? caster : null;
@@ -448,37 +486,22 @@ export class ItemPsynergyChooseWindow {
             const stat_name = ability.affects_pp ? "PP" : "HP";
             const current_prop = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
             const max_prop = ability.affects_pp ? main_stats.MAX_PP : main_stats.MAX_HP;
-            if (dest_char.has_permanent_status(permanent_status.DOWNED)) {
-                this.set_description_window_text(
-                    description_window,
-                    description_window_text,
-                    `${dest_char.name} is downed!`
-                );
-                return false;
-            } else if (dest_char[max_prop] > dest_char[current_prop]) {
-                dest_char[current_prop] = Math.min(dest_char[current_prop] + recovery, dest_char[max_prop]);
-                if (dest_char[max_prop] === dest_char[current_prop]) {
-                    this.set_description_window_text(
-                        description_window,
-                        description_window_text,
-                        `You recovered all ${stat_name}!`
-                    );
-                } else {
-                    this.set_description_window_text(
-                        description_window,
-                        description_window_text,
-                        `You recovered ${recovery}${stat_name}!`
-                    );
-                }
-                return true;
-            } else {
-                this.set_description_window_text(
-                    description_window,
-                    description_window_text,
-                    `Your ${stat_name} is maxed out!`
-                );
-                return false;
+            if (!this.can_be_healed(ability, dest_char)) {
+                return {
+                    was_used: false,
+                    description: dest_char.is_downed()
+                        ? `${dest_char.name} is downed!`
+                        : `Your ${stat_name} is maxed out!`,
+                };
             }
+            dest_char[current_prop] = Math.min(dest_char[current_prop] + recovery, dest_char[max_prop]);
+            return {
+                was_used: true,
+                description:
+                    dest_char[max_prop] === dest_char[current_prop]
+                        ? `You recovered all ${stat_name}!`
+                        : `You recovered ${recovery}${stat_name}!`,
+            };
         } else if (ability.type === ability_types.EFFECT_ONLY) {
             const extra_stat_label_map = {
                 [effect_types.EXTRA_ATTACK]: "ATK",
@@ -497,8 +520,13 @@ export class ItemPsynergyChooseWindow {
             };
             const stats_boosted = [];
             const status_removed: {removed: string[]; not_removed: string[]} = {removed: [], not_removed: []};
+            const was_downed = dest_char.is_downed();
+            const is_revive_ability = ability.effects.some(Effect.revives);
             for (let i = 0; i < ability.effects.length; ++i) {
                 const effect_obj = ability.effects[i];
+                //the HP and PP of an ability that revives are only for who was revived
+                const is_recovery = [effect_types.CURRENT_HP, effect_types.CURRENT_PP].includes(effect_obj.type);
+                if (is_revive_ability && is_recovery && (!was_downed || dest_char.is_downed())) continue;
                 switch (effect_obj.type) {
                     case effect_types.EXTRA_ATTACK:
                     case effect_types.EXTRA_DEFENSE:
@@ -538,27 +566,19 @@ export class ItemPsynergyChooseWindow {
                     )} anymore!`;
                 } else {
                     if (!stats_boosted.length) {
-                        this.set_description_window_text(
-                            description_window,
-                            description_window_text,
-                            `${dest_char.name} is not ${_.uniq(status_removed.not_removed).join("/")}.`
-                        );
-                        return false;
+                        return {
+                            was_used: false,
+                            description: `${dest_char.name} is not ${_.uniq(status_removed.not_removed).join("/")}.`,
+                        };
                     }
                 }
             }
             const description = `${stats_description} ${status_description}`.trim();
             if (description) {
-                this.set_description_window_text(description_window, description_window_text, description, true);
-                return true;
+                return {was_used: true, description: description};
             }
         }
-        this.set_description_window_text(
-            description_window,
-            description_window_text,
-            "This ability can't be used here."
-        );
-        return false;
+        return {was_used: false, description: "This ability can't be used here."};
     }
 
     play_status_removed_sfx(status: permanent_status) {
@@ -576,13 +596,10 @@ export class ItemPsynergyChooseWindow {
     }
 
     get_sfx_on_ability_cast(ability: Ability, dest_char: MainChar, positive_sfx: string, unsuccessful_sfx: string) {
+        const receivers = this.get_receivers(ability, dest_char);
         if (ability.type === ability_types.HEALING) {
             // check if HP/PP is full when using healing item. Healing sfx replaces menu/positive
-            const current_prop = ability.affects_pp ? main_stats.CURRENT_PP : main_stats.CURRENT_HP;
-            const max_prop = ability.affects_pp ? main_stats.MAX_PP : main_stats.MAX_HP;
-            if (current_prop == main_stats.CURRENT_HP && dest_char[current_prop] <= 0) return unsuccessful_sfx;
-            if (dest_char[max_prop] <= dest_char[current_prop]) return unsuccessful_sfx;
-            else return "battle/heal_1";
+            return receivers.some(char => this.can_be_healed(ability, char)) ? "battle/heal_1" : unsuccessful_sfx;
         } else if (ability.type === ability_types.EFFECT_ONLY) {
             // check if any of the effects are being used
             // menu/positive is played on top of effect sfx
@@ -593,7 +610,9 @@ export class ItemPsynergyChooseWindow {
                 if (effect_obj.type == effect_types.PERMANENT_STATUS && !effect_obj.add_status) {
                     // check if char has permanent status when using permanent status removal item
                     perm_status_remover = true;
-                    status_removed ||= dest_char.has_permanent_status(effect_obj.status_key_name as permanent_status);
+                    status_removed ||= receivers.some(char =>
+                        char.has_permanent_status(effect_obj.status_key_name as permanent_status)
+                    );
                 }
             }
             if (perm_status_remover) {

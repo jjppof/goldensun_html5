@@ -1,10 +1,9 @@
 import {TextObj, Window} from "../../Window";
-import {Item, item_types} from "../../Item";
-import {effect_types, effect_operators} from "../../Effect";
+import {Item} from "../../Item";
+import {effect_types} from "../../Effect";
 import {GoldenSun} from "../../GoldenSun";
-import {equip_slots, ItemSlot, item_equip_slot, MainChar} from "../../MainChar";
-import * as _ from "lodash";
-import {main_stats} from "../../Player";
+import {ItemSlot, item_equip_slot, MainChar} from "../../MainChar";
+import {effect_type_stat} from "../../Player";
 
 const BASE_WIN_WIDTH = 100;
 const BASE_WIN_HEIGHT = 92;
@@ -125,53 +124,6 @@ export class StatsCheckWithItemWindow {
         }
     }
 
-    set_compare_arrows(
-        effect_type: effect_types,
-        equip_slot_property: equip_slots,
-        current_stats_property: main_stats,
-        compare_removing: boolean
-    ) {
-        let effect_obj = _.find(this.item.effects, {type: effect_type});
-        let preview_stats;
-        if (effect_obj !== undefined) {
-            const equip_slot_key_name =
-                this.char.equip_slots[equip_slot_property] === null
-                    ? null
-                    : this.char.equip_slots[equip_slot_property].key_name;
-            preview_stats = this.char.preview_stats_without_item_effect(effect_type, effect_obj, equip_slot_key_name);
-        }
-        if (this.char.equip_slots[equip_slot_property] === null) {
-            if (effect_obj === undefined) {
-                return;
-            }
-        } else {
-            const equipped_effect_obj = _.find(
-                this.data.info.items_list[this.char.equip_slots[equip_slot_property].key_name].effects,
-                {type: effect_type}
-            );
-            if (equipped_effect_obj === undefined && effect_obj === undefined) return;
-            if (effect_obj === undefined || compare_removing) {
-                effect_obj = {
-                    type: effect_type,
-                    quantity: 0,
-                    operator: effect_operators.PLUS,
-                };
-                preview_stats = this.char.preview_stats_without_item_effect(
-                    effect_type,
-                    effect_obj,
-                    this.char.equip_slots[equip_slot_property].key_name
-                );
-            }
-        }
-        const current_stats = this.char[current_stats_property];
-        if (preview_stats > current_stats) {
-            this.up_arrows[effect_type].visible = true;
-        } else if (preview_stats < current_stats) {
-            this.down_arrows[effect_type].visible = true;
-        }
-        this.update_preview_text(preview_stats, effect_type);
-    }
-
     update_preview_text(value: number, effect_type: effect_types) {
         this.preview_stats_texts[effect_type].text.visible = true;
         this.preview_stats_texts[effect_type].shadow.visible = true;
@@ -193,24 +145,23 @@ export class StatsCheckWithItemWindow {
         if (!this.item.equipable_chars.includes(this.char.key_name)) return;
         if (!(this.item.type in item_equip_slot)) return;
 
-        this.set_compare_arrows(
-            effect_types.ATTACK,
-            item_equip_slot[this.item.type],
-            main_stats.ATTACK,
-            compare_removing
-        );
-        this.set_compare_arrows(
-            effect_types.DEFENSE,
-            item_equip_slot[this.item.type],
-            main_stats.DEFENSE,
-            compare_removing
-        );
-        this.set_compare_arrows(
-            effect_types.AGILITY,
-            item_equip_slot[this.item.type],
-            main_stats.AGILITY,
-            compare_removing
-        );
+        const slot = item_equip_slot[this.item.type];
+        const worn_item = this.data.info.items_list[this.char.equip_slots[slot]?.key_name];
+        const preview_stats = this.char.preview_stats_with_item_equipped(slot, compare_removing ? null : this.item);
+
+        [effect_types.ATTACK, effect_types.DEFENSE, effect_types.AGILITY].forEach(effect_type => {
+            //only shows the stats that one of the two items changes
+            const is_affected = [this.item, worn_item].some(item =>
+                item?.effects.some(effect => effect.type === effect_type)
+            );
+            if (!is_affected) return;
+
+            const preview_value = preview_stats[effect_type_stat[effect_type]];
+            const current_value = this.char[effect_type_stat[effect_type]];
+            this.up_arrows[effect_type].visible = preview_value > current_value;
+            this.down_arrows[effect_type].visible = preview_value < current_value;
+            this.update_preview_text(preview_value, effect_type);
+        });
     }
 
     open(char: MainChar, item: Item, item_obj: ItemSlot, callback?: () => void) {

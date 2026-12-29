@@ -35,7 +35,15 @@
         "effects_outside_battle": false,
         "is_battle_ability": true,
         "is_field_psynergy": false,
-        "effects": [],
+        "effects": [
+            {
+                "type": "damage_modifier",
+                "quantity": 0.5,
+                "operator": "times",
+                "usage": "battle_round_start",
+                "turns_quantity": 1
+            }
+        ],
         "ability_category": "normal",
         "battle_animation_key": "no_animation",
         "msg_type": "defend"
@@ -3312,7 +3320,7 @@
         "effects": [
             {
                 "type": "damage_modifier",
-                "quantity": 0.6,
+                "quantity": 0.4,
                 "operator": "times",
                 "usage": "on_use",
                 "turns_quantity": 1,

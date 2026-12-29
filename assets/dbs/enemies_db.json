@@ -570,7 +570,7 @@
         "name": "Avimander",
         "level": 30,
         "turns": 2,
-        "max_hp": 2400,
+        "max_hp": 2900,
         "max_pp": 150,
         "hp_recovery": 30,
         "pp_recovery": 3,

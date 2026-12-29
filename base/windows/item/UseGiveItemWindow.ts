@@ -8,9 +8,7 @@ import {ItemQuantityManagerWindow} from "./ItemQuantityManagerWindow";
 import {MainItemMenu} from "../../main_menus/MainItemMenu";
 import {CursorManager, PointVariants} from "../../utils/CursorManager";
 import * as _ from "lodash";
-import {Ability, ability_types} from "../../Ability";
-import {main_stats} from "../../Player";
-import {effect_types} from "../../Effect";
+import {ability_ranges} from "../../Ability";
 
 const WIN_WIDTH = 132;
 const WIN_HEIGHT = 36;
@@ -410,6 +408,7 @@ export class UseGiveItemWindow {
         );
         if (ability_used) {
             this.char.remove_item(this.item_obj, 1);
+            this.item_menu.basic_info_window.set_char_basic_stats(dest_char);
 
             this.data.cursor_manager.hide();
             this.data.control_manager.add_controls([
@@ -426,9 +425,24 @@ export class UseGiveItemWindow {
                     sfx: {down: "menu/positive_3"},
                 },
             ]);
+        } else if (this.is_for_the_whole_party()) {
+            //there's no one else to choose, so it goes back to the options of the item
+            this.data.control_manager.add_simple_controls(
+                () => {
+                    this.choosing_char = true;
+                    this.close();
+                },
+                {reset_on_press: true, sfx: "menu/positive"}
+            );
         } else {
             this.choosing_character(false);
         }
+    }
+
+    /** Whether the item is going to be used on everyone. */
+    is_for_the_whole_party() {
+        const ability = this.data.info.abilities_list[this.item.use_ability];
+        return !this.giving && ability?.range === ability_ranges.ALL;
     }
 
     on_character_select() {
@@ -503,7 +517,13 @@ export class UseGiveItemWindow {
             }
         }, false);
 
-        this.choosing_character();
+        if (this.is_for_the_whole_party()) {
+            this.item_menu.item_overview_window.show(undefined, false);
+            this.item_menu.shift_item_overview(true);
+            this.init_use(this.char);
+        } else {
+            this.choosing_character();
+        }
     }
 
     close() {

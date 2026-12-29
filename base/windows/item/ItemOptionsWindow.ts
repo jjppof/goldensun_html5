@@ -7,6 +7,7 @@ import {GoldenSun} from "../../GoldenSun";
 import {Button} from "../../XGamepad";
 import {ItemSlot, item_equip_slot, MainChar} from "../../MainChar";
 import {Item, item_types} from "../../Item";
+import {ability_ranges} from "../../Ability";
 import {MainItemMenu} from "../../main_menus/MainItemMenu";
 import {CursorManager, PointVariants} from "../../utils/CursorManager";
 import {StatsOrClassCheckWithItemWindow} from "./StatsOrClassCheckWithItemWindow";
@@ -527,8 +528,16 @@ export class ItemOptionsWindow {
             return "menu/item_equip";
         else if (this.horizontal_index === 1 && this.vertical_index === 1 && this.option_active.remove)
             return "menu/item_unequip";
-        else if (this.horizontal_index === 0 && this.vertical_index === 0 && this.option_active.use)
-            return "menu/positive_4";
-        else return "menu/positive";
+        else if (this.horizontal_index === 0 && this.vertical_index === 0 && this.option_active.use) {
+            const ability = this.data.info.abilities_list[this.item.use_ability];
+            if (ability.range !== ability_ranges.ALL) return "menu/positive_4";
+            //it's used on the whole party at once
+            return this.item_menu.item_choose_window.get_sfx_on_ability_cast(
+                ability,
+                this.char,
+                "menu/positive",
+                "psynergy/9"
+            );
+        } else return "menu/positive";
     }
 }

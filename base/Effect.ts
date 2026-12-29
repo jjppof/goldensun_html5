@@ -124,6 +124,8 @@ export const effect_operators_symbols: {[effect_operator in effect_operators]: s
 export enum effect_usages {
     NOT_APPLY = "not_apply",
     ON_USE = "on_use",
+    /** Before anyone acts in the round, whatever the turn of the caster is. */
+    BATTLE_ROUND_START = "battle_round_start",
     BATTLE_ROUND_END = "battle_round_end",
 }
 
@@ -362,50 +364,35 @@ export class Effect {
     }
 
     private apply_subeffect(property: string, value: number) {
-        if (Math.random() < this.sub_effect.chance) {
-            if (this.sub_effect.quantity_is_absolute) {
-                this.char[property] = value;
+        if (this.sub_effect.quantity_is_absolute) {
+            this.char[property] = value;
+        } else {
+            value *= this.sub_effect.rate;
+            if (this.sub_effect.variation_on_final_result) {
+                value += variation();
+            }
+            if (this.sub_effect.expression) {
+                const scope = {
+                    x: this.char[property],
+                    r: Math.random(),
+                    amount: value,
+                };
+                this.char[property] = mathjs.evaluate(this.sub_effect.expression, scope) | 0;
             } else {
-                value *= this.sub_effect.rate;
-                if (this.sub_effect.variation_on_final_result) {
-                    value += variation();
-                }
-                if (this.sub_effect.expression) {
-                    const scope = {
-                        x: this.char[property],
-                        r: Math.random(),
-                        amount: value,
-                    };
-                    this.char[property] = mathjs.evaluate(this.sub_effect.expression, scope) | 0;
-                } else {
-                    this.char[property] =
-                        Effect.apply_operator(this.char[property], value, this.sub_effect.operator) | 0;
-                }
+                this.char[property] = Effect.apply_operator(this.char[property], value, this.sub_effect.operator) | 0;
             }
         }
         return this.char[property];
     }
 
-    static preview_value_applied(effect_obj: ItemEffectData, base_value: number) {
-        if (effect_obj.quantity_is_absolute) {
-            return effect_obj.quantity;
-        } else {
-            let value = effect_obj.quantity;
-            if (!effect_obj.rate) {
-                effect_obj.rate = 1.0;
-            }
-            value *= effect_obj.rate;
-            value = value | 0;
-            if (effect_obj.expression) {
-                const scope = {
-                    x: base_value,
-                    r: Math.random(),
-                };
-                return mathjs.evaluate(effect_obj.expression, scope) | 0;
-            } else {
-                return Effect.apply_operator(base_value, value, effect_obj.operator) | 0;
-            }
-        }
+    /** Whether it only adds something to a value, or subtracts something from it. */
+    get is_addition() {
+        return (
+            [effect_operators.PLUS, effect_operators.MINUS].includes(this.operator) &&
+            !this.expression &&
+            !this.quantity_is_absolute &&
+            this.relative_to_property === undefined
+        );
     }
 
     private check_caps(
@@ -559,10 +546,12 @@ export class Effect {
                 return this.apply_general_value(undefined, direct_value);
 
             case effect_types.DAMAGE_INPUT:
-                let result = this.apply_general_value(undefined, direct_value);
+                if (Math.random() >= this.sub_effect.chance) return null;
+                const {after: amount} = this.apply_general_value(undefined, direct_value);
                 const stat = effect_type_stat[this.sub_effect.type];
-                result.before = this.char[stat];
-                result.after = this.apply_subeffect(stat, result.after);
+                const before = this.char[stat];
+                const after = this.apply_subeffect(stat, amount);
+                const result = {before: before, after: after, is_loss: after < before};
                 switch (this.sub_effect.type) {
                     case effect_types.CURRENT_HP:
                         this.check_caps(main_stats.CURRENT_HP, main_stats.MAX_HP, 0, result);

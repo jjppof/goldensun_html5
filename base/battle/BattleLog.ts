@@ -180,6 +180,9 @@ export class BattleLog {
         if (damage < 0) {
             return this.get_recovery_message(-damage, target, pp_damage);
         }
+        if (pp_damage) {
+            return `${target.name} loses ${damage} PP!`;
+        }
         return damage === 0 ? `${target.name} takes no damage!` : `${target.name} takes ${damage} damage!`;
     }
 

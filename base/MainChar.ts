@@ -1,7 +1,7 @@
 import {ActionData, SpriteBase} from "./SpriteBase";
 import {ClassTable, Classes} from "./Classes";
 import {Djinn, djinn_status} from "./Djinn";
-import {Effect, effect_owner_types, effect_types, ItemEffectData} from "./Effect";
+import {Effect, effect_owner_types, effect_types} from "./Effect";
 import {Item, item_types, item_types_sort_priority, weapon_types} from "./Item";
 import {Player, fighter_types, permanent_status, main_stats, effect_type_stat, elemental_stats} from "./Player";
 import {ElementalValues, elements, ordered_elements} from "./utils";
@@ -678,29 +678,13 @@ export class MainChar extends Player {
     }
 
     /**
-     * Previews a stat value without the given effect of an item.
-     * @param effect_type the effect type.
-     * @param effect_obj the item effect object.
-     * @param item_key_name the item key name.
-     * @returns returns the corresponding stat preview value of the given effect.
-     */
-    preview_stats_without_item_effect(effect_type: effect_types, effect_obj: ItemEffectData, item_key_name: string) {
-        const preview_obj = {
-            effect_obj: effect_obj,
-            item_key_name: item_key_name,
-        };
-        return this.set_main_stat(effect_type_stat[effect_type], true, preview_obj);
-    }
-
-    /**
-     * Previews the main stats as if the given item was equipped, in place of the one worn in the
-     * same slot. The char is not changed.
-     * @param item_key_name the item key name. The char doesn't need to own it.
+     * Previews the main stats as if a slot had the given item, in place of the one that's worn there.
+     * The char is not changed.
+     * @param slot the equip slot.
+     * @param item the item. The char doesn't need to own it. If it's null, the slot gets empty.
      * @returns returns the preview value of each main stat.
      */
-    preview_stats_with_item_equipped(item_key_name: string) {
-        const item = this.info.items_list[item_key_name];
-        const slot: equip_slots = item_equip_slot[item.type];
+    preview_stats_with_item_equipped(slot: equip_slots, item: Item) {
         const worn_item_slot = this.equip_slots[slot];
         const worn_item = worn_item_slot ? this.info.items_list[worn_item_slot.key_name] : null;
         //same order as update_attributes, as an effect may be relative to a previous stat
@@ -724,14 +708,14 @@ export class MainChar extends Player {
         try {
             //like unequip_item and equip_item: the new effects go after all the others
             this.effects = previous_effects.filter(effect => !worn_item || effect.effect_owner_instance !== worn_item);
-            item.effects.forEach(effect => this.add_effect(effect, item));
+            item?.effects.forEach(effect => this.add_effect(effect, item));
             if (slot === equip_slots.CLASS_CHANGER) {
                 this._class = Classes.choose_right_class(
                     this.info.classes_list,
                     this.class_table,
                     this.element_afinity,
                     this.elemental_current[elemental_stats.LEVEL],
-                    item.granted_class_type,
+                    item?.granted_class_type ?? -1,
                     this.special_class_type
                 );
             }
@@ -766,17 +750,14 @@ export class MainChar extends Player {
         preview_obj: {
             action?: djinn_actions;
             djinni_key_names?: string[];
-            item_key_name?: string;
             ignore_ability_effect?: boolean;
-            effect_obj?: ItemEffectData;
             djinni_next_status?: djinn_status[];
         } = {}
     ): number {
         const previous_value = this[stat];
 
-        //setting stats by current level, current class and extra values
-        this[stat] =
-            (this.main_stats_curve[stat][this.level] * this.class.boost_stats[stat] + this.extra_stats[stat]) | 0;
+        //as in the original games: (level and extra values + djinn + what the equipment adds) * class
+        this[stat] = this.main_stats_curve[stat][this.level] + this.extra_stats[stat];
 
         const this_djinni = this.djinni;
         if (preview) {
@@ -802,36 +783,28 @@ export class MainChar extends Player {
             this[stat] += djinn.boost_stats[stat];
         }
 
-        const effects_group = _.groupBy(this.effects, effect => effect.effect_owner_type);
-        const apply_effect = (effect: Effect) => {
-            if (
-                preview &&
-                effect.effect_owner_instance &&
-                preview_obj.item_key_name === effect.effect_owner_instance.key_name
-            ) {
-                return;
-            }
-            if (preview && preview_obj.ignore_ability_effect && effect.effect_owner_instance instanceof Ability) {
-                return;
-            }
-            const effect_type = _.invert(effect_type_stat)[stat];
-            if (effect.type === effect_type) {
-                effect.apply_effect();
-            }
-        };
-        if (effect_owner_types.ITEM in effects_group) {
-            effects_group[effect_owner_types.ITEM].forEach(apply_effect);
-        }
+        const effect_type = _.invert(effect_type_stat)[stat];
+        const effects_group = _.groupBy(
+            this.effects.filter(effect => effect.type === effect_type),
+            effect => effect.effect_owner_type
+        );
+        const [additions, other_item_effects] = _.partition(
+            effects_group[effect_owner_types.ITEM],
+            effect => effect.is_addition
+        );
+        additions.forEach(effect => effect.apply_effect());
+        //without rounding, 90 * 0.7 is less than 63
+        this[stat] = Math.floor(_.round(this[stat] * this.class.boost_stats[stat], 6));
+        other_item_effects.forEach(effect => effect.apply_effect());
+
         this.before_buff_stats[stat] = this[stat];
         this.buff_stats[stat] = 0;
-        if (effect_owner_types.ABILITY in effects_group) {
-            effects_group[effect_owner_types.ABILITY].forEach(apply_effect);
+        if (!preview_obj.ignore_ability_effect) {
+            effects_group[effect_owner_types.ABILITY]?.forEach(effect => effect.apply_effect());
         }
         this[stat] += this.buff_stats[stat];
         if (preview) {
-            const preview_value = preview_obj.effect_obj
-                ? Effect.preview_value_applied(preview_obj.effect_obj, this[stat])
-                : this[stat];
+            const preview_value = this[stat];
             this[stat] = previous_value;
             return preview_value;
         }
