@@ -3,7 +3,7 @@ import * as numbers from "../../magic_numbers";
 import {GoldenSun} from "../../GoldenSun";
 import {Button} from "../../XGamepad";
 import {ItemSlot, MainChar} from "../../MainChar";
-import {Item} from "../../Item";
+import {Item, use_types} from "../../Item";
 import {ItemQuantityManagerWindow} from "./ItemQuantityManagerWindow";
 import {MainItemMenu} from "../../main_menus/MainItemMenu";
 import {CursorManager, PointVariants} from "../../utils/CursorManager";
@@ -407,24 +407,39 @@ export class UseGiveItemWindow {
             this.item_menu.description_window_text
         );
         if (ability_used) {
-            this.char.remove_item(this.item_obj, 1);
+            if (this.item.use_type === use_types.SINGLE_USE) {
+                this.char.remove_item(this.item_obj, 1);
+            }
+            //as in the original games, outside of battle an item only breaks when it's used on a single char
+            const breaks =
+                this.item.use_type === use_types.BREAKS_WHEN_USE &&
+                !this.is_for_the_whole_party() &&
+                Math.random() < Item.BREAKS_CHANCE;
             this.item_menu.basic_info_window.set_char_basic_stats(dest_char);
 
             this.data.cursor_manager.hide();
-            this.data.control_manager.add_controls([
-                {
-                    buttons: Button.A,
-                    on_down: () => {
-                        this.item_menu.set_description_window_text();
-                        const char_index = this.data.info.party_data.members.indexOf(this.char);
-                        this.item_menu.item_options_window.close(() => {
-                            this.item_menu.item_options_window.close_callback(true, char_index);
-                        });
-                        this.close();
-                    },
-                    sfx: {down: "menu/positive_3"},
-                },
-            ]);
+            const wait_for_confirmation = (on_down: () => void) => {
+                this.data.control_manager.add_controls([
+                    {buttons: Button.A, on_down: on_down, sfx: {down: "menu/positive_3"}},
+                ]);
+            };
+            const finish = () => {
+                this.item_menu.set_description_window_text();
+                const char_index = this.data.info.party_data.members.indexOf(this.char);
+                this.item_menu.item_options_window.close(() => {
+                    this.item_menu.item_options_window.close_callback(true, char_index);
+                });
+                this.close();
+            };
+            wait_for_confirmation(() => {
+                if (!breaks) {
+                    finish();
+                    return;
+                }
+                this.item_obj.broken = true;
+                this.item_menu.set_description_window_text("It broke!", true);
+                wait_for_confirmation(finish);
+            });
         } else if (this.is_for_the_whole_party()) {
             //there's no one else to choose, so it goes back to the options of the item
             this.data.control_manager.add_simple_controls(

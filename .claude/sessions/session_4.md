@@ -1,6 +1,6 @@
 # Session 4
 
-2026-12-28. Went through the 10 bugs of `.claude/todos.md` with the owner, one by one, and fixed them, along with 10 more that came up on the way. Sheba's `idle` action is postponed until her whole spritesheet is made.
+2026-12-28. Went through the 10 bugs of `.claude/todos.md` with the owner, one by one, and fixed them, along with 11 more that came up on the way. Sheba's `idle` action is postponed until her whole spritesheet is made.
 
 ## Done
 
@@ -12,7 +12,7 @@
 - The effect `elemental_level` is gone, PP can be healed from the menu, and no battle goes over the level limit.
 - Stats: the class also multiplies djinn, permanent boosts and what the equipment adds. The item menu compares items by trying them on, like the shop.
 - Defend halves the damage from the start of the round, with the new usage `battle_round_start`. Protections don't add up. Abilities of `user` type, that got the char in the middle of the party as their target, now get the caster.
-- Menus: Wish and the Spirit Ring heal the whole party, and Revive does nothing on who is standing.
+- Menus: Wish and the Spirit Ring heal the whole party, and Revive does nothing on who is standing. Only the items of a single use are spent. The ones that can break do it one time in eight, unless they're used on the whole party.
 - Shade takes 60% of the damage away, and the log says which PP are lost and when who drains is full.
 - Wiki: recovery, `on_caster`, `relative_to_property`, `downed`, `weight_recover_hp`, `battle_round_start`, protections, the boosts of the classes and the use on the whole party.
 
@@ -24,4 +24,4 @@
 
 ## Not done
 
-- The new bugs of `.claude/todos.md`. In the demo, a player can only run into the one of the Spirit Ring.
+- The new bugs of `.claude/todos.md`. None of them can happen in the demo.
