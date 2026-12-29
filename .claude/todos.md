@@ -6,20 +6,16 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 
 ## Bugs that the demo's content can trigger
 
-1. **The class doesn't multiply what djinn and equipment add to the stats.** In the original, a stat is (base + djinn + equipment) × class, and then come the effects that multiply. Here, `set_main_stat()` in `MainChar.ts` does base × class + djinn + equipment. At the start of the demo, Isaac has 272 attack and 154 defense instead of 314 and 175. See line 121 of `battle_mechanics.txt`. It makes the party stronger, so check the balance.
-2. **Defend doesn't reduce the damage.** The ability has no effects: a Mini Goblin hits Isaac for 27 to 30 HP, whether he defends or not. In the original, it halves the damage for the whole round, from its start and not from the turn of who defends. It doesn't add up with Granite, which does the same.
-3. **Revive heals for free from the menu.** On a char who isn't downed, `cast_ability()` in `ItemPsynergyChooseWindow.ts` says "Isaac is not downed." and takes no PP, but it restores all the HP. Isaac knows Revive from the start.
-4. **Wish only heals one char from the menu.** In the original, it heals the whole party. The party can learn it by giving Piers' Mercury djinn to Isaac or Garet.
-5. **Shade lets 60% of the damage through instead of 40%.** `battle_mechanics.txt` says "Damage -60%", but its `quantity` in `abilities_db.json` is 0.6.
-6. **Two messages of the drains are wrong.** Psy Drain says "Mini Goblin takes 15 damage!" about the PP, and the original says "loses 15 PP!". And if the caster is full, the log says nothing about it, but the original says that its HP or PP is fully restored. See `apply_damage()` in `Battle.ts`.
-7. **The shop logs errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
+1. **The Spirit Ring disappears when it's used from the menu.** `init_use()` in `UseGiveItemWindow.ts` removes any item. In the original, only the items of a single use are spent. The ones that can break do it one time in eight when they're used on a char from the menu, and the Spirit Ring never does, because it heals the whole party. Isaac has one from the start.
+2. **The shop logs errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
 
 ## Bugs that need content the demo doesn't have
 
-8. **When a poisoned enemy fails to run away, its poison overlaps with the next action.** `flee()` in `Battle.ts` already goes on with the battle, and the poison comes after it. The Jupiter Djinn Kite can run away, but nothing in the demo poisons.
-9. **`variation_on_final_result` changes the quantity and not the result.** With `times`, the random part multiplies: 100 HP times 1.1 gives 110, 210, 310 or 409 instead of 110 to 113. See `apply_general_value()` in `Effect.ts`.
-10. **Enemies keep trying to use a broken item.** `roll_action()` in `EnemyAI.ts` doesn't check it, so they waste their turns.
-11. **At the last level of its experience curve, a char needs "NaN" points for the next one.** See `on_change()` in `MainStatusStatistics.ts` and `BattleStatusStatistics.ts`. In the demo, the level limit comes before.
+3. **When a poisoned enemy fails to run away, its poison overlaps with the next action.** `flee()` in `Battle.ts` already goes on with the battle, and the poison comes after it. The Jupiter Djinn Kite can run away, but nothing in the demo poisons.
+4. **`variation_on_final_result` changes the quantity and not the result.** With `times`, the random part multiplies: 100 HP times 1.1 gives 110, 210, 310 or 409 instead of 110 to 113. See `apply_general_value()` in `Effect.ts`.
+5. **Enemies keep trying to use a broken item.** `roll_action()` in `EnemyAI.ts` doesn't check it, so they waste their turns.
+6. **At the last level of its experience curve, a char needs "NaN" points for the next one.** See `on_change()` in `MainStatusStatistics.ts` and `BattleStatusStatistics.ts`. In the demo, the level limit comes before.
+7. **The Psynergy menu breaks with a char that has nothing to use outside of battle.** Opening its list throws an error in `set_element_tween()` of `ItemPsynergyChooseWindow.ts`, and the menu stops answering. In the demo, everyone always has something.
 
 ## Types
 
@@ -40,7 +36,6 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 
 ## Code
 
-- Use `preview_stats_with_item_equipped()` of `MainChar.ts` in `StatsCheckWithItemWindow.ts`, as the shop does. It only previews one effect of the new item for each stat.
 - Pass the database entry to the constructors that take 20 to 55 positional arguments, such as `Ability`, `Item`, `NPC` and `BattleAnimation`, now that the entries have types.
 - Remove the repeated logic for buying an item, marked with a todo in `BuyArtifactsMenu.ts`.
 - Avoid creating four arrays on each call of `sort_sprites()` in `Map.ts`.
