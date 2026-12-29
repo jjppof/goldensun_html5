@@ -98,7 +98,11 @@ export class BattleStatusStatistics extends StatusComponent {
 
     public static readonly BattleDescriptions = {
         [BattleStatistics.NAME]: {line1: "Use the L & R Buttons to", line2: "switch between characters."},
-        [BattleStatistics.EXP]: {line1: "Current experience points.", line2: (exp: number) => `${exp} to next level.`},
+        [BattleStatistics.EXP]: {
+            line1: "Current experience points.",
+            line2: (exp: number) => `${exp} to next level.`,
+            last_level: "Your current experience points.",
+        },
         [BattleStatistics.HP]: {line1: "Your current and maximum HP.", line2: "Affected by Djinn and equipment."},
         [BattleStatistics.PP]: {line1: "Your current and maximum PP.", line2: "Affected by Djinn and equipment."},
         [BattleStatistics.CLASS]: {line1: "Your current class. Your", line2: "class changes when you set Djinn."},
@@ -212,9 +216,13 @@ export class BattleStatusStatistics extends StatusComponent {
             };
 
             if (this.current_line === BattleStatistics.EXP) {
-                const char = this.selected_char;
-                const exp = char.exp_curve[char.level] - char.current_exp;
-                msgs.line2 = msgs.line2(exp);
+                const {missing_exp} = this.selected_char;
+                if (missing_exp === null) {
+                    msgs.line1 = BattleStatusStatistics.BattleDescriptions[BattleStatistics.EXP].last_level;
+                    msgs.line2 = "";
+                } else {
+                    msgs.line2 = msgs.line2(missing_exp);
+                }
             }
             this.update_description(msgs.line1, msgs.line2);
         } else {

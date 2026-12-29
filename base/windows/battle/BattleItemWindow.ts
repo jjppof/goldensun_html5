@@ -204,10 +204,10 @@ export class BattleItemWindow {
         this.all_items = this.char.items;
         this.all_items = _.sortBy(this.all_items, [
             item_obj => {
+                const item = this.data.info.items_list[item_obj.key_name];
                 return (
-                    this.data.info.items_list[item_obj.key_name].use_type === use_types.NO_USE ||
-                    !this.data.info.abilities_list[this.data.info.items_list[item_obj.key_name].use_ability]
-                        .is_battle_ability
+                    item.use_type === use_types.NO_USE ||
+                    !this.data.info.abilities_list[item.use_ability]?.is_battle_ability
                 );
             },
         ]);
@@ -226,6 +226,21 @@ export class BattleItemWindow {
         });
     }
 
+    /** Tells why an item can't be used in battle, or returns null if it can. */
+    private get_refusal(item_slot: ItemSlot) {
+        const item = this.data.info.items_list[item_slot.key_name];
+        if (item_slot.broken) {
+            return "It's broken.";
+        }
+        if (item.use_type === use_types.NO_USE || !item.use_ability) {
+            return "Using this will have no effect.";
+        }
+        if (!this.data.info.abilities_list[item.use_ability]?.is_battle_ability) {
+            return "Cannot be used during battle.";
+        }
+        return null;
+    }
+
     item_choose() {
         let control_key: number;
         const controls: Control[] = [
@@ -236,18 +251,20 @@ export class BattleItemWindow {
             {
                 buttons: Button.A,
                 on_down: () => {
-                    this.data.control_manager.detach_bindings(control_key);
-                    const this_item = this.data.info.items_list[this.items[this.item_index].key_name];
-                    if (
-                        this_item.use_type !== use_types.NO_USE &&
-                        this.data.info.abilities_list[this_item.use_ability].is_battle_ability
-                    ) {
-                        this.choosen_ability = this_item.use_ability;
-                        this.item_obj = this.items[this.item_index];
-                        this.hide(this.close_callback);
+                    const item_slot = this.items[this.item_index];
+                    const refusal = this.get_refusal(item_slot);
+                    if (refusal) {
+                        this.set_description(refusal);
+                        return;
                     }
+                    this.data.control_manager.detach_bindings(control_key);
+                    this.choosen_ability = this.data.info.items_list[item_slot.key_name].use_ability;
+                    this.item_obj = item_slot;
+                    this.hide(this.close_callback);
                 },
-                sfx: {down: "menu/positive"},
+                sfx: {
+                    down: () => (this.get_refusal(this.items[this.item_index]) ? "psynergy/9" : "menu/positive"),
+                },
             },
             {
                 buttons: Button.B,

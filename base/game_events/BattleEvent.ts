@@ -1,6 +1,6 @@
 import {TeleportEvent} from "../tile_events/TeleportEvent";
 import {directions, reverse_directions} from "../utils";
-import {Battle} from "../battle/Battle";
+import {Battle, battle_outcomes} from "../battle/Battle";
 import {GameEvent, event_types} from "./GameEvent";
 
 export class BattleEvent extends GameEvent {
@@ -15,8 +15,8 @@ export class BattleEvent extends GameEvent {
     private defeat_events: GameEvent[];
     private before_fade_victory_events: GameEvent[];
     private before_fade_defeat_events: GameEvent[];
-    private finish_callback: (victory: boolean, all_party_fled: boolean) => void;
-    private before_fade_finish_callback: (victory: boolean, all_party_fled: boolean) => void;
+    private finish_callback: (outcome: battle_outcomes) => void;
+    private before_fade_finish_callback: (outcome: battle_outcomes) => void;
 
     constructor(
         game,
@@ -88,19 +88,21 @@ export class BattleEvent extends GameEvent {
             this.enemy_party_key,
             this.bgm,
             this.reset_previous_bgm,
-            (victory, all_party_fled) => {
+            outcome => {
                 if (this.before_fade_finish_callback) {
-                    this.before_fade_finish_callback(victory, all_party_fled);
+                    this.before_fade_finish_callback(outcome);
                 }
-                if (victory) {
+                if (outcome === battle_outcomes.VICTORY) {
                     this.before_fade_victory_events.forEach(event => event.fire(this.origin_npc));
-                } else {
-                    this.before_fade_defeat_events.forEach(event => event.fire(this.origin_npc));
                 }
-                if (!victory && (this.defeat_events.length || this.before_fade_defeat_events.length)) {
+                if (outcome !== battle_outcomes.DEFEAT) {
                     return null;
                 }
-                if (this.return_to_sanctum && !victory && !all_party_fled) {
+                this.before_fade_defeat_events.forEach(event => event.fire(this.origin_npc));
+                if (this.defeat_events.length || this.before_fade_defeat_events.length) {
+                    return null;
+                }
+                if (this.return_to_sanctum) {
                     const sanctum_data = this.data.info.last_visited_town_with_sanctum;
                     const event = new TeleportEvent(
                         this.game,
@@ -151,17 +153,21 @@ export class BattleEvent extends GameEvent {
                 }
                 return null;
             },
-            (victory, all_party_fled) => {
+            outcome => {
                 --this.data.game_event_manager.events_running_count;
                 if (this.finish_callback) {
-                    this.finish_callback(victory, all_party_fled);
+                    this.finish_callback(outcome);
                 }
-                if (victory && !all_party_fled) {
-                    this.all_enemies_fled_events.forEach(event => event.fire(this.origin_npc));
-                } else if (victory) {
-                    this.victory_events.forEach(event => event.fire(this.origin_npc));
-                } else {
-                    this.defeat_events.forEach(event => event.fire(this.origin_npc));
+                switch (outcome) {
+                    case battle_outcomes.VICTORY:
+                        this.victory_events.forEach(event => event.fire(this.origin_npc));
+                        break;
+                    case battle_outcomes.DEFEAT:
+                        this.defeat_events.forEach(event => event.fire(this.origin_npc));
+                        break;
+                    case battle_outcomes.ENEMIES_FLED:
+                        this.all_enemies_fled_events.forEach(event => event.fire(this.origin_npc));
+                        break;
                 }
             }
         );

@@ -17,7 +17,13 @@ import {Enemy} from "../Enemy";
 import {ability_types, Ability, ability_categories, ability_msg_types} from "../Ability";
 import {ChoosingTargetWindow} from "../windows/battle/ChoosingTargetWindow";
 import {EnemyAI} from "./EnemyAI";
-import {BattleFormulas, EVASION_CHANCE, DELUSION_MISS_CHANCE, WAKE_UP_CHANCE} from "./BattleFormulas";
+import {
+    BattleFormulas,
+    EVASION_CHANCE,
+    DELUSION_MISS_CHANCE,
+    ENEMY_FLEE_CHANCE,
+    WAKE_UP_CHANCE,
+} from "./BattleFormulas";
 import {effect_types, Effect, EffectData, effect_usages, effect_operators} from "../Effect";
 import {ordered_elements, element_names, promised_wait} from "../utils";
 import {djinn_status, Djinn} from "../Djinn";
@@ -55,6 +61,16 @@ enum battle_phases {
     END, // End (the last enemy has fallen, exp/gold/drops are awarded)
 }
 
+/** How a battle ended. */
+export enum battle_outcomes {
+    /** No enemies are left, and at least one of them was defeated. */
+    VICTORY = "victory",
+    DEFEAT = "defeat",
+    PARTY_FLED = "party_fled",
+    /** All the enemies got away. */
+    ENEMIES_FLED = "enemies_fled",
+}
+
 /** Something to show on the stage and in the log after the animation of an ability. */
 type StageMessage = {
     msg?: string;
@@ -81,10 +97,8 @@ export class Battle extends BattleBase {
     public enemies_defeated: boolean;
     public can_escape: boolean;
     public party_fled: boolean;
-    public flee_attemps: {
-        allies: number;
-        enemies: number;
-    };
+    /** How many times the party tried to run away and couldn't. */
+    public failed_escapes: number;
 
     public allies_abilities: PlayerAbilities;
     public enemies_abilities: PlayerAbilities;
@@ -95,8 +109,8 @@ export class Battle extends BattleBase {
         effect: EffectData;
     }[];
 
-    public before_fade_finish_callback: (victory: boolean, all_party_fled: boolean) => Promise<void>;
-    public finish_callback: (victory: boolean, all_party_fled?: boolean) => void;
+    public before_fade_finish_callback: (outcome: battle_outcomes) => Promise<void>;
+    public finish_callback: (outcome: battle_outcomes) => void;
     public bgm: string;
     public reset_previous_bgm: boolean;
     public previous_bgm: string;
@@ -128,10 +142,19 @@ export class Battle extends BattleBase {
         this.allies_defeated = false;
         this.enemies_defeated = false;
         this.party_fled = false;
-        this.flee_attemps = {
-            allies: 0,
-            enemies: 0,
-        };
+        this.failed_escapes = 0;
+    }
+
+    /** The enemies that were defeated. The ones that got away don't count. */
+    get defeated_enemies() {
+        return this.enemies_info.map(info => info.instance as Enemy).filter(enemy => enemy.is_downed());
+    }
+
+    /** How the battle ended. */
+    get outcome() {
+        if (this.party_fled) return battle_outcomes.PARTY_FLED;
+        if (this.allies_defeated) return battle_outcomes.DEFEAT;
+        return this.defeated_enemies.length ? battle_outcomes.VICTORY : battle_outcomes.ENEMIES_FLED;
     }
 
     start_battle() {
@@ -239,31 +262,20 @@ export class Battle extends BattleBase {
         this.animation_manager = new BattleAnimationManager(this.game, this.data);
     }
 
+    /** Rolls whether the party, or an enemy, gets away. */
     can_flee(ally_attempt: boolean) {
-        const front_pt_lvl =
-            _.mean(
-                this.data.info.party_data.members.slice(0, Battle.MAX_CHARS_IN_BATTLE).flatMap(char => {
-                    return char.is_downed() ? [] : [char.level];
-                })
-            ) | 0;
-        const enemies_lvl =
-            _.mean(
-                this.enemies_info.flatMap(info => {
-                    return info.instance.is_downed() ? [] : [info.instance.level];
-                })
-            ) | 0;
-        const diff = ally_attempt ? front_pt_lvl - enemies_lvl : enemies_lvl - front_pt_lvl;
-        const rate = 500 * (1 + diff + 4 * (ally_attempt ? this.flee_attemps.allies : this.flee_attemps.enemies));
-        if (_.random(9999) < rate) {
-            return true;
-        } else {
-            if (ally_attempt) {
-                ++this.flee_attemps.allies;
-            } else {
-                ++this.flee_attemps.enemies;
-            }
-            return false;
+        if (!ally_attempt) {
+            return Math.random() < ENEMY_FLEE_CHANCE;
         }
+        const party = MainChar.get_active_players(this.data.info.party_data, Battle.MAX_CHARS_IN_BATTLE);
+        const enemies = this.enemies_info
+            .map(info => info.instance as Enemy)
+            .filter(enemy => !enemy.is_downed() && !enemy.fled);
+        if (Math.random() < BattleFormulas.party_flee_chance(party, enemies, this.failed_escapes)) {
+            return true;
+        }
+        ++this.failed_escapes;
+        return false;
     }
 
     async flee(ally_attempt: boolean, enemy_battle_key?: string) {
@@ -323,7 +335,10 @@ export class Battle extends BattleBase {
                 this.battle_phase = battle_phases.ROUND_START;
             }
         }
-        this.check_phases();
+        //the turn of an enemy isn't over yet, as its poison comes after this
+        if (ally_attempt) {
+            this.check_phases();
+        }
     }
 
     async setup_battle_sound() {
@@ -646,6 +661,18 @@ export class Battle extends BattleBase {
             //check for poison damage
             await this.check_poison_damage(action);
 
+            this.check_phases();
+            return;
+        }
+
+        if (this.is_item_used_up(action)) {
+            await this.battle_log.add(`${action.caster.name}'s item has already been used!`);
+            await this.wait_for_key();
+
+            //check for poison damage
+            await this.check_poison_damage(action);
+
+            this.check_phases();
             return;
         }
 
@@ -688,8 +715,9 @@ export class Battle extends BattleBase {
             await this.battle_log.add(line);
         }
 
-        //check if is possible to cast ability due to seal
+        //check if is possible to cast ability due to seal. It doesn't affect items
         if (
+            !action.item_slot &&
             action.caster.has_temporary_status(temporary_status.SEAL) &&
             ability.ability_category === ability_categories.PSYNERGY
         ) {
@@ -703,8 +731,9 @@ export class Battle extends BattleBase {
             return;
         }
 
-        //check if char has enough pp to cast ability
-        if (ability.pp_cost > action.caster.current_pp) {
+        //check if char has enough pp to cast ability. Items don't take any
+        const pp_cost = action.item_slot ? 0 : ability.pp_cost;
+        if (pp_cost > action.caster.current_pp) {
             await this.battle_log.add(`... But doesn't have enough PP!`);
             await this.wait_for_key();
 
@@ -714,7 +743,7 @@ export class Battle extends BattleBase {
             this.check_phases();
             return;
         } else {
-            action.caster.current_pp -= ability.pp_cost;
+            action.caster.current_pp -= pp_cost;
         }
 
         //deals with abilities related to djinn and summons
@@ -1254,6 +1283,14 @@ export class Battle extends BattleBase {
         }
     }
 
+    /** Whether there are none left of the item of an action, because its owner already used the last one in this round. */
+    is_item_used_up(action: PlayerAbility) {
+        if (!action.item_slot) return false;
+        return action.caster.fighter_type === fighter_types.ALLY
+            ? !(action.caster as MainChar).items.includes(action.item_slot)
+            : action.item_slot.quantity === 0;
+    }
+
     async apply_item_ability_side_effects(action: PlayerAbility) {
         if (action.item_slot) {
             const item: Item = this.data.info.items_list[action.item_slot.key_name];
@@ -1289,7 +1326,7 @@ export class Battle extends BattleBase {
     async check_poison_damage(action: PlayerAbility) {
         const caster = action.caster;
         const poison_status = caster.is_poisoned();
-        if (poison_status && !caster.is_downed()) {
+        if (poison_status && !caster.is_downed() && !(caster as Enemy).fled) {
             const damage = Math.min(BattleFormulas.battle_poison_damage(caster, poison_status), caster.current_hp);
             const poison_name = poison_status === permanent_status.POISON ? "poison" : "venom";
             await this.hurt_after_action(caster, damage, `The ${poison_name} does ${damage} damage to ${caster.name}!`);
@@ -1797,19 +1834,14 @@ So, if a character will die after 5 turns and you land another Curse on them, it
             this.data.audio.stop_bgm();
             this.data.audio.set_bgm("fallen_heroes", true);
             this.battle_log.add(this.allies_info[0].instance.name + "' party has been defeated!");
-        } else {
+        } else if (this.outcome === battle_outcomes.VICTORY) {
             this.data.audio.stop_bgm();
             this.data.audio.set_bgm("victory", true);
             this.battle_log.add(this.enemies_party_name + " has been defeated!");
             await this.wait_for_key();
 
             //calculates total exp gained
-            const total_exp = this.enemies_info
-                .flatMap(info => {
-                    const enemy = info.instance as Enemy;
-                    return enemy.fled ? [] : [enemy.exp_reward];
-                })
-                .reduce((a, b) => a + b, 0);
+            const total_exp = _.sumBy(this.defeated_enemies, enemy => enemy.exp_reward);
             this.battle_log.add(`You got ${total_exp.toString()} experience points.`);
             await this.wait_for_key();
 
@@ -1876,19 +1908,14 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 }
             }
 
-            const total_coins = this.enemies_info
-                .map(info => {
-                    //calculate total coins received
-                    return (info.instance as Enemy).coins_reward;
-                })
-                .reduce((a, b) => a + b, 0);
+            //calculate total coins received
+            const total_coins = _.sumBy(this.defeated_enemies, enemy => enemy.coins_reward);
             this.data.info.party_data.coins += total_coins;
             this.battle_log.add(`You got ${total_coins.toString()} coins.`);
             await this.wait_for_key();
 
-            for (let i = 0; i < this.enemies_info.length; ++i) {
+            for (const enemy of this.defeated_enemies) {
                 //receiving items as reward
-                const enemy = this.enemies_info[i].instance as Enemy;
                 if (enemy.item_reward && Math.random() < enemy.item_reward_chance) {
                     const item = this.data.info.items_list[enemy.item_reward];
                     if (item !== undefined) {
@@ -1927,10 +1954,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                 }
 
                 if (this.before_fade_finish_callback) {
-                    const all_fled = this.enemies_defeated
-                        ? this.enemies_info.every(player => (player.instance as Enemy).fled)
-                        : this.party_fled;
-                    return this.before_fade_finish_callback(!this.allies_defeated, all_fled);
+                    return this.before_fade_finish_callback(this.outcome);
                 }
                 return null;
             },
@@ -1942,10 +1966,7 @@ So, if a character will die after 5 turns and you land another Curse on them, it
                     this.data.audio.set_bgm(this.previous_bgm, true);
                 }
                 if (this.finish_callback) {
-                    const all_fled = this.enemies_defeated
-                        ? this.enemies_info.every(player => (player.instance as Enemy).fled)
-                        : this.party_fled;
-                    this.finish_callback(!this.allies_defeated, all_fled);
+                    this.finish_callback(this.outcome);
                 }
             }
         );

@@ -50,6 +50,9 @@ export const HAUNT_DAMAGE_CHANCE = 1 / 4;
 /** The elemental power that items have, whoever uses them. */
 export const ITEM_POWER = 100;
 
+/** The chance that an enemy has of getting away. Neither the levels nor its previous tries change it. */
+export const ENEMY_FLEE_CHANCE = 7 / 10;
+
 /** Summons don't take into account the max HP of a target above this value. */
 export const SUMMON_MAX_HP_LIMIT = 10000;
 
@@ -85,6 +88,14 @@ export class BattleFormulas {
             }
         }
         return (agility >> 1) + priority;
+    }
+
+    /**
+     * The chance that the party has of getting away: 50%, 5 more for each level that its average is above the average of
+     * the enemies, and 20 more for each failed try. It can go below 0 or above 1.
+     */
+    static party_flee_chance(party: Player[], enemies: Player[], failed_tries: number) {
+        return 0.5 + 0.05 * (_.meanBy(party, "level") - _.meanBy(enemies, "level")) + 0.2 * failed_tries;
     }
 
     static base_damage(caster: Player, target: Player) {

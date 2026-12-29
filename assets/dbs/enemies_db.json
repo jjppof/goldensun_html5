@@ -448,7 +448,7 @@
             },
             {
                 "key_name": "flee",
-                "use_weight": 0.15
+                "use_weight": 0.1
             }
         ],
         "vulnerabilities": [],

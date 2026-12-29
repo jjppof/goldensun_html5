@@ -16,6 +16,7 @@ import {degree360, GAME_HEIGHT, GAME_WIDTH} from "../magic_numbers";
 import {DialogManager} from "../utils/DialogManager";
 import {Button} from "../XGamepad";
 import {BattleEvent} from "./BattleEvent";
+import {battle_outcomes} from "../battle/Battle";
 import {interaction_patterns} from "./GameEventManager";
 
 export class DjinnGetEvent extends GameEvent {
@@ -38,7 +39,7 @@ export class DjinnGetEvent extends GameEvent {
     private has_fight: number;
     private enemy_party_key: string;
     private custom_battle_bg: string;
-    private djinn_defeated: boolean;
+    private battle_outcome: battle_outcomes;
     private on_event_finish: () => void;
     private no_animation: boolean;
     private add_djinn: boolean; //only works with no_animation set to true.
@@ -64,7 +65,7 @@ export class DjinnGetEvent extends GameEvent {
         this.has_fight = has_fight ?? false;
         this.enemy_party_key = enemy_party_key;
         this.custom_battle_bg = custom_battle_bg;
-        this.djinn_defeated = false;
+        this.battle_outcome = null;
         this.no_animation = no_animation ?? false;
         this.add_djinn = add_djinn ?? true;
 
@@ -109,7 +110,7 @@ export class DjinnGetEvent extends GameEvent {
         }
     }
 
-    finish_on_defeat(previous_force_idle_action_in_event: boolean) {
+    finish_without_djinn(previous_force_idle_action_in_event: boolean) {
         this.control_enable = false;
         this.running = false;
         this.data.control_manager.detach_bindings(this.control_key);
@@ -117,7 +118,9 @@ export class DjinnGetEvent extends GameEvent {
         this.data.hero.force_idle_action_in_event = previous_force_idle_action_in_event;
         this.data.hero.toggle_collision(true);
         --this.data.game_event_manager.events_running_count;
-        this.on_battle_defeat_events.forEach(event => event.fire(this.origin_npc));
+        if (this.battle_outcome === battle_outcomes.DEFEAT) {
+            this.on_battle_defeat_events.forEach(event => event.fire(this.origin_npc));
+        }
     }
 
     async venus_djinn() {
@@ -858,14 +861,18 @@ export class DjinnGetEvent extends GameEvent {
             game_event_misc_origin.MISC,
             this.origin_npc
         ) as BattleEvent;
-        event.assign_before_fade_finish_callback(() => {
+        event.assign_before_fade_finish_callback(outcome => {
             this.origin_npc.set_position({
                 x: previous_npc_pos.x,
                 y: previous_npc_pos.y,
             });
+            if ([battle_outcomes.PARTY_FLED, battle_outcomes.ENEMIES_FLED].includes(outcome)) {
+                //it hides, but its storage doesn't change, so it's back when the party returns to this map
+                this.origin_npc.toggle_active(false, true);
+            }
         });
-        event.assign_finish_callback(victory => {
-            this.djinn_defeated = victory;
+        event.assign_finish_callback(outcome => {
+            this.battle_outcome = outcome;
             this.aux_resolve();
         });
         event.fire();
@@ -913,8 +920,8 @@ export class DjinnGetEvent extends GameEvent {
 
         if (this.has_fight) {
             await this.start_a_fight();
-            if (!this.djinn_defeated) {
-                this.finish_on_defeat(previous_force_idle_action_in_event);
+            if (this.battle_outcome !== battle_outcomes.VICTORY) {
+                this.finish_without_djinn(previous_force_idle_action_in_event);
                 return;
             }
         }

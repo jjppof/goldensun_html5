@@ -29,6 +29,7 @@ import {Window} from "./Window";
 import {GAME_HEIGHT, GAME_WIDTH} from "./magic_numbers";
 import {WhirlwindSource} from "./interactable_objects/WhirlwindSource";
 import {BgmData} from "./initializers/bgm";
+import {battle_outcomes} from "./battle/Battle";
 import {ActionData} from "./SpriteBase";
 
 export enum map_game_event_types {
@@ -1801,8 +1802,8 @@ export class Map {
                     game_event_origin.MISC
                 ) as BattleEvent;
                 let get_djinn_fire_event: ReturnType<Map["get_djinn_on_world_map"]>;
-                event.assign_before_fade_finish_callback((victory, all_party_fled) => {
-                    if (victory && !all_party_fled) {
+                event.assign_before_fade_finish_callback(outcome => {
+                    if (outcome === battle_outcomes.VICTORY) {
                         if (this.data.dbs.enemies_parties_db[party].djinn) {
                             get_djinn_fire_event = this.get_djinn_on_world_map(
                                 this.data.dbs.enemies_parties_db[party].djinn
@@ -1810,8 +1811,8 @@ export class Map {
                         }
                     }
                 });
-                event.assign_finish_callback((victory, all_party_fled) => {
-                    if (victory && !all_party_fled) {
+                event.assign_finish_callback(outcome => {
+                    if (outcome === battle_outcomes.VICTORY) {
                         if (this.data.dbs.enemies_parties_db[party].active_storage_key) {
                             this.data.storage.set(this.data.dbs.enemies_parties_db[party].active_storage_key, false);
                         }

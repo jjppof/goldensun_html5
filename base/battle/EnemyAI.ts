@@ -67,7 +67,7 @@ export class EnemyAI {
 
         //mounts list of abilities that can be casted from items
         const item_abilities = caster.instance.items.flatMap((item: Enemy["items"][0]) => {
-            if (item.quantity === 0) {
+            if (item.quantity === 0 || item.broken) {
                 return [];
             }
             return data.info.items_list[item.key_name].use_ability
@@ -81,12 +81,19 @@ export class EnemyAI {
                 : [];
         });
 
-        const all_abilities = item_abilities
-            .concat(caster_abilities)
-            .filter(ability => caster.instance.current_pp >= data.info.abilities_list[ability.key_name].pp_cost);
+        //items don't take PP
+        const all_abilities = item_abilities.concat(
+            caster_abilities.filter(
+                ability => caster.instance.current_pp >= data.info.abilities_list[ability.key_name].pp_cost
+            )
+        );
 
-        if (all_abilities.length === 0) {
+        if (caster.instance.abilities.length === 0) {
             data.logger.log_message(`${caster.instance.key_name} should have at least one ability.`);
+        }
+        if (all_abilities.length === 0) {
+            //as in the original games, who can't do anything defends
+            all_abilities.push({key_name: "defend", use_weight: 1, item_obj: null});
         }
 
         const hp_recovery = EnemyAI.find_hp_recovery(data, caster, allies, all_abilities);
@@ -170,21 +177,11 @@ export class EnemyAI {
             }
             return true;
         });
-        let chosen_ability: typeof all_abilities[0];
-        if (available_abilities.length) {
-            const weights = available_abilities.map(ability => ability.use_weight);
-            chosen_ability = weighted_random_pick(available_abilities, weights);
-        } else if (all_abilities.length) {
-            const weights = all_abilities.map(ability => ability.use_weight);
-            chosen_ability = weighted_random_pick(all_abilities, weights);
-        } else {
-            return {
-                key_name: null,
-                battle_animation_key: null,
-                item_slot: null,
-                targets: null,
-            };
-        }
+        const options = available_abilities.length ? available_abilities : all_abilities;
+        const chosen_ability = weighted_random_pick(
+            options,
+            options.map(ability => ability.use_weight)
+        );
         const ability_obj = data.info.abilities_list[chosen_ability.key_name];
         let targets: Target[];
         if (ability_obj.battle_target === ability_target_types.NO_TARGET) {

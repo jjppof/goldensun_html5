@@ -312,6 +312,8 @@ export class BattleDjinnWindow {
     }
 
     djinn_choose() {
+        const is_recovering = () =>
+            this.data.info.djinni_list[this.djinni[this.djinn_index]].status === djinn_status.RECOVERY;
         let control_key: number;
         const controls = [
             {buttons: Button.LEFT, on_down: this.previous_page.bind(this), sfx: {down: "menu/move"}},
@@ -321,14 +323,15 @@ export class BattleDjinnWindow {
             {
                 buttons: Button.A,
                 on_down: () => {
-                    this.data.control_manager.detach_bindings(control_key);
-                    const this_djinn = this.data.info.djinni_list[this.djinni[this.djinn_index]];
-                    if (this_djinn.status !== djinn_status.RECOVERY) {
-                        this.choosen_ability = this_djinn.ability_key_name;
-                        this.hide(this.close_callback);
+                    if (is_recovering()) {
+                        this.set_description("Your Djinni is still recovering.");
+                        return;
                     }
+                    this.data.control_manager.detach_bindings(control_key);
+                    this.choosen_ability = this.data.info.djinni_list[this.djinni[this.djinn_index]].ability_key_name;
+                    this.hide(this.close_callback);
                 },
-                sfx: {down: "menu/positive"},
+                sfx: {down: () => (is_recovering() ? "psynergy/9" : "menu/positive")},
             },
             {
                 buttons: Button.B,

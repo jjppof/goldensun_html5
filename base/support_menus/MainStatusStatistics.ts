@@ -52,6 +52,7 @@ export class MainStatusStatistics extends StatusComponent {
         [MainStatistics.EXP]: {
             line1: "Experience points. You need",
             line2: (exp: number) => `${exp} more to reach the next level.`,
+            last_level: "These are your experience points.",
         },
         [MainStatistics.HP]: {line1: "Your current and max Hit Points.", line2: "At zero HP you cannot fight."},
         [MainStatistics.PP]: {line1: "Your Psynergy Points. They", line2: "recover as you travel."},
@@ -210,8 +211,10 @@ export class MainStatusStatistics extends StatusComponent {
             msg_obj.line1 = MainStatusStatistics.MenuDescriptions[this.current_line].line1;
 
             if (this.current_line === MainStatistics.EXP) {
-                const exp = this.selected_char.exp_curve[this.selected_char.level] - this.selected_char.current_exp;
-                msg_obj.line2 = MainStatusStatistics.MenuDescriptions[this.current_line].line2(exp);
+                const {missing_exp} = this.selected_char;
+                const msgs = MainStatusStatistics.MenuDescriptions[MainStatistics.EXP];
+                if (missing_exp === null) msg_obj = {line1: msgs.last_level, line2: ""};
+                else msg_obj.line2 = msgs.line2(missing_exp);
             } else msg_obj.line2 = MainStatusStatistics.MenuDescriptions[this.current_line].line2;
         }
         this.update_description(msg_obj.line1, msg_obj.line2);

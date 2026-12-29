@@ -203,6 +203,10 @@ export class Effect {
     /** The current turn number of this effect. */
     public turn_count: number;
     public variation_on_final_result: boolean;
+    /** The points that variation_on_final_result adds. As random_number, it doesn't change if this effect is reapplied. */
+    private random_points: number;
+    /** The value of r in the expression. */
+    private random_number: number;
     public usage: effect_usages;
     public on_caster: boolean;
     public relative_to_property: string;
@@ -257,6 +261,8 @@ export class Effect {
         this.turns_quantity = turns_quantity ?? -1;
         this.turn_count = this.turns_quantity;
         this.variation_on_final_result = variation_on_final_result ?? false;
+        this.random_points = this.variation_on_final_result ? variation() : 0;
+        this.random_number = Math.random();
         this.usage = usage ?? effect_usages.NOT_APPLY;
         this.on_caster = on_caster ?? false;
         this.relative_to_property = relative_to_property;
@@ -325,11 +331,7 @@ export class Effect {
             }
             after_value = quantity;
         } else {
-            let value = quantity;
-            value *= this.rate;
-            if (this.variation_on_final_result) {
-                value += variation();
-            }
+            const value = quantity * this.rate;
             let value_to_use: number;
             relative_to_property = relative_to_property ?? this.relative_to_property;
             if (relative_to_property !== undefined) {
@@ -346,11 +348,21 @@ export class Effect {
             if (this.expression) {
                 const scope = {
                     x: value_to_use,
-                    r: Math.random(),
+                    r: this.random_number,
                 };
                 result = mathjs.evaluate(this.expression, scope) | 0;
             } else {
                 result = Effect.apply_operator(value_to_use, value, this.operator) | 0;
+            }
+            //the random points always make the effect bigger, like the ones of the damage and the healing
+            const change = append_value && !store_diff ? result : result - before_value;
+            if (change >= 0) {
+                result += this.random_points;
+            } else if (result < 0) {
+                result -= this.random_points;
+            } else {
+                //they don't turn what is left into a negative value
+                result = Math.max(result - this.random_points, 0);
             }
             if (property !== undefined) {
                 char[property] = (append_value ? char[property] : 0) + (store_diff ? result - value_to_use : result);
@@ -547,7 +559,15 @@ export class Effect {
 
             case effect_types.DAMAGE_INPUT:
                 if (Math.random() >= this.sub_effect.chance) return null;
-                const {after: amount} = this.apply_general_value(undefined, direct_value);
+                //the result is an amount to use in the sub effect, and not what the damage turns into
+                const {after: amount} = this.apply_general_value(
+                    undefined,
+                    direct_value,
+                    undefined,
+                    undefined,
+                    false,
+                    true
+                );
                 const stat = effect_type_stat[this.sub_effect.type];
                 const before = this.char[stat];
                 const after = this.apply_subeffect(stat, amount);

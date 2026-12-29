@@ -53,7 +53,8 @@ export type EnemyData = {
 };
 
 export class Enemy extends Player {
-    public items: EnemyData["items"];
+    /** The ones that broke in this battle are still here, but can't be used. */
+    public items: (EnemyData["items"][0] & {broken?: boolean})[];
     public abilities: EnemyData["abilities"];
     public coins_reward: number;
     public item_reward: string;

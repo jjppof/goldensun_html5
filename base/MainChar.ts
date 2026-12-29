@@ -232,6 +232,16 @@ export class MainChar extends Player {
         return this._exp_curve;
     }
 
+    /** Where this char stops evolving: the level limit of the game, or the end of its curve if it comes before. */
+    get max_level() {
+        return Math.min(this.data.info.party_data.max_chars_level, this.exp_curve.length);
+    }
+
+    /** The experience that this char lacks for the next level, or null if there isn't a next one. */
+    get missing_exp() {
+        return this.level < this.max_level ? this.exp_curve[this.level] - this.current_exp : null;
+    }
+
     /**
      * Returns the SpriteBase object of the weapons sprites of this char.
      */
@@ -354,15 +364,14 @@ export class MainChar extends Player {
             },
             after: null,
         };
-        if (this.level >= this.data.info.party_data.max_chars_level) {
+        if (this.level >= this.max_level) {
             return_data.after = return_data.before;
             return return_data;
         }
         this.current_exp += value;
         //at the last level, the experience stops before the one of the next level
-        const max_level = Math.min(this.data.info.party_data.max_chars_level, this.exp_curve.length);
-        if (this.current_exp >= this.exp_curve[max_level]) {
-            this.current_exp = this.exp_curve[max_level] - 1;
+        if (this.current_exp >= this.exp_curve[this.max_level]) {
+            this.current_exp = this.exp_curve[this.max_level] - 1;
         }
         this.level = _.findLastIndex(this.exp_curve, exp => exp <= this.current_exp) + 1;
         this.update_all();
@@ -1074,6 +1083,15 @@ export class MainChar extends Player {
     }
 
     /**
+     * Returns whether anyone in the party has a djinni. Without any, the menus don't show the djinn button.
+     * @param party_data the party data object.
+     * @param max how many chars, from the first one, are taken into account.
+     */
+    static party_has_djinn(party_data: PartyData, max: number) {
+        return party_data.members.slice(0, max).some(char => char.djinni.length > 0);
+    }
+
+    /**
      * Adds a djinni to the first available position among all party members.
      * @param party_data the party data object.
      * @param djinn the djinn to be added.
@@ -1164,7 +1182,7 @@ export class MainChar extends Player {
      * like level, abilities and stats.
      */
     change_level(value: number): void {
-        if (value >= 1 && value < this.exp_curve.length) {
+        if (value >= 1 && value <= this.exp_curve.length) {
             this.level = value;
             this.current_exp = this.exp_curve[value - 1];
             this.update_all();
