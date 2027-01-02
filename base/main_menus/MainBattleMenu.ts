@@ -27,6 +27,7 @@ const BACKWARD = -1;
 export type PlayerAbility = {
     key_name: string;
     targets: Target[];
+    /** The Djinni that was chosen, either to unleash it or to set it again. */
     djinn_key_name?: string;
     speed?: number;
     caster?: Enemy | MainChar;
@@ -208,7 +209,9 @@ export class MainBattleMenu {
                 break;
             case "djinni":
                 if (char.djinni.length) {
-                    this.on_ability_choose(this.djinn_window, true, "djinni", this.psynergy_window);
+                    //who acts more than once in a round can't choose the same Djinni again
+                    const chosen_djinn = this.abilities[char.key_name].map(action => action.djinn_key_name);
+                    this.on_ability_choose(this.djinn_window, true, "djinni", this.psynergy_window, chosen_djinn);
                 } else {
                     this.show_nothing_to_choose("You have no Djinn.");
                 }
@@ -262,12 +265,11 @@ export class MainBattleMenu {
                     let summon_used_djinn: {[element: string]: number} = null;
                     let djinn_key_name: string;
 
-                    if (
-                        action_type === "djinni" &&
-                        this.data.info.djinni_list[ability].status === djinn_status.STANDBY
-                    ) {
+                    if (action_type === "djinni") {
                         djinn_key_name = ability;
-                        ability = "set_djinn";
+                        if (this.data.info.djinni_list[ability].status === djinn_status.STANDBY) {
+                            ability = "set_djinn";
+                        }
                     } else if (action_type === "summon") {
                         const requirements = this.data.info.summons_list[ability].requirements;
                         summon_used_djinn = _.mapValues(this.djinni_already_used, (value, elem) => {

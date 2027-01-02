@@ -781,9 +781,9 @@
             "operator": "plus"
         }],
         "element": "no_element",
-        "unleash_ability": "aura_gloves",
+        "unleash_ability": "",
         "unleash_rate": 0,
-        "use_ability": "",
+        "use_ability": "aura_gloves",
         "equipable_chars": ["isaac", "garet", "sheba", "piers"],
         "price": 6500,
         "granted_ability": ""
