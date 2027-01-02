@@ -7,11 +7,6 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 ## Bugs that the demo's content can trigger
 
 1. **The shop and the item menu log errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
-2. **Cancelling a summon forgets the Djinn that the other chars took for theirs.** If a char chose a summon, and the next one picks another but goes back instead of choosing the target, the list shows as available summons that there aren't enough Djinn for. In `on_ability_choose()` of `MainBattleMenu.ts`, cancelling subtracts the whole count of taken Djinn (`summon_used_djinn`) instead of what that summon requires.
-
-## Bugs that need content the demo doesn't have
-
-1. **Choosing a Djinni whose `ability_key_name` isn't its own `key_name` freezes the battle.** `MainBattleMenu.ts` and `Battle.ts` look for the Djinni with the key of its ability.
 
 ## Types
 
@@ -51,4 +46,5 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
   - Maps: `collision_embedded`, `collision_key_names` and `collision_files`
   - Init: `force_desired_fps`, `initial_shortcuts`, `azerty_inputs`, `gamepad` and `gamepad_*`
   - Battle animations: the ones in "Properties that aren't on the wiki" of `.claude/specs/battle-animations.md`
+- Say on `Djinn` that `ability_key_name` must be the same as `key_name`. The engine logs an error if it isn't.
 - Remove or correct the ones the engine doesn't read: `trails_mode`, `force_stage_update`, `bringToFront` (it's `bringToTop`) and `sufix` (it's `suffix`). The effect types `flee` and `encounters` don't do anything either: remove them, or make them work.
