@@ -150,7 +150,7 @@ export class PoundFieldPsynergy extends FieldAbilities {
         this.data.audio.play_se("psynergy/8");
         if (this.target_object) {
             this.target_object.sprite.scale.y = 1;
-            this.target_object.play("down");
+            this.target_object.play(this.target_object.current_action, "down");
             this.target_object.get_events().forEach((event: JumpEvent) => {
                 if (event.is_active_at_direction()) {
                     event.deactivate();

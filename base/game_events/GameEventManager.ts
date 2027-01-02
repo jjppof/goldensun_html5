@@ -72,7 +72,7 @@ import {EventActivationEvent} from "./EventActivationEvent";
 import {SetCharVisibilityEvent} from "./SetCharVisibilityEvent";
 import {EventsHolderEvent} from "./EventsHolderEvent";
 import {EventsLoopEvent} from "./EventsLoopEvent";
-import {InteractableObjects} from "interactable_objects/InteractableObjects";
+import {MapEntity} from "../MapEntity";
 import {LayerTweenEvent} from "./LayerTweenEvent";
 import {LayerVisibilityEvent} from "./LayerVisibilityEvent";
 import {MainCharsJoinSplitEvent} from "./MainCharsJoinSplitEvent";
@@ -353,7 +353,7 @@ export class GameEventManager {
      * @param entity_origin The entity (IO or NPC) the originated this game event.
      * @returns The GameEvent child class instance or null if the event type is missing or unknown.
      */
-    get_event_instance(info: any, event_origin: GameEventOrigin, entity_origin?: InteractableObjects | NPC) {
+    get_event_instance(info: any, event_origin: GameEventOrigin, entity_origin?: MapEntity) {
         if (!info || Object.keys(info).length === 0) {
             return null;
         }

@@ -2,8 +2,6 @@ import {ControllableChar} from "../ControllableChar";
 import {degree30, degree60} from "../magic_numbers";
 import {base_actions, get_centered_pos_in_px} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
-import {SnapshotData} from "../Snapshot";
-import {GoldenSun} from "../GoldenSun";
 
 /**
  * An interactable object that can be broken by a ControllableChar when jumping on it.
@@ -18,72 +16,8 @@ export class Breakable extends InteractableObjects {
     private _one_level_broken: boolean;
     private _two_level_broken: boolean;
 
-    constructor(
-        game: Phaser.Game,
-        data: GoldenSun,
-        key_name: string,
-        map_index: number,
-        x: number,
-        y: number,
-        storage_keys: InteractableObjects["storage_keys"],
-        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
-        base_collision_layer: number,
-        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
-        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
-        anchor_x: number,
-        anchor_y: number,
-        scale_x: number,
-        scale_y: number,
-        block_climb_collision_layer_shift: number,
-        events_info: InteractableObjects["tile_events_info"],
-        enable: boolean,
-        entangled_by_bush: boolean,
-        toggle_enable_events: {event: any; on_enable: boolean}[],
-        label: string,
-        allow_jumping_over_it: boolean,
-        allow_jumping_through_it: boolean,
-        psynergies_info: InteractableObjects["_psynergies_info"],
-        has_shadow: boolean,
-        animation: string,
-        action: string,
-        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
-        affected_by_reveal: boolean,
-        active: boolean,
-        visible: boolean
-    ) {
-        super(
-            game,
-            data,
-            key_name,
-            map_index,
-            x,
-            y,
-            storage_keys,
-            allowed_tiles,
-            base_collision_layer,
-            not_allowed_tiles,
-            object_drop_tiles,
-            anchor_x,
-            anchor_y,
-            scale_x,
-            scale_y,
-            block_climb_collision_layer_shift,
-            events_info,
-            enable,
-            entangled_by_bush,
-            toggle_enable_events,
-            label,
-            allow_jumping_over_it,
-            allow_jumping_through_it,
-            psynergies_info,
-            has_shadow,
-            animation,
-            action,
-            snapshot_info,
-            affected_by_reveal,
-            active,
-            visible
-        );
+    constructor(...args: ConstructorParameters<typeof InteractableObjects>) {
+        super(...args);
         this._breakable = true;
         this._one_level_broken = this.snapshot_info?.state_by_type.breakable.one_level_broken ?? false;
         this._two_level_broken = this.snapshot_info?.state_by_type.breakable.two_level_broken ?? false;
@@ -116,7 +50,7 @@ export class Breakable extends InteractableObjects {
         this._one_level_broken = true;
 
         char.play(base_actions.IDLE);
-        this.play("to_break", this.current_action);
+        this.play(this.current_action, "to_break");
         this.data.audio.play_se("actions/first_break");
 
         this.manage_filter(this.tint_filter, true);
@@ -155,7 +89,7 @@ export class Breakable extends InteractableObjects {
         await this.down_dust_animation(char);
         this.data.camera.disable_shake();
 
-        this.play("broken", this.current_action);
+        this.play(this.current_action, "broken");
 
         let fall_resolve;
         const fall_promise = new Promise(resolve => (fall_resolve = resolve));

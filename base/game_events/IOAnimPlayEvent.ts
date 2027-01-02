@@ -53,7 +53,7 @@ export class IOAnimPlayEvent extends GameEvent {
         if (this.stop_animation) {
             interactable_object.sprite.animations.currentAnim.stop(this.reset_frame_on_stop);
         } else {
-            const animation = interactable_object.play(this.animation, this.action, true, this.frame_rate, this.loop);
+            const animation = interactable_object.play(this.action, this.animation, true, this.frame_rate, this.loop);
             if (!animation.loop) {
                 ++this.data.game_event_manager.events_running_count;
                 animation.onComplete.addOnce(() => {

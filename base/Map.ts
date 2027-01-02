@@ -6,6 +6,8 @@ import {event_types, GameEvent, game_event_origin} from "./game_events/GameEvent
 import {GoldenSun} from "./GoldenSun";
 import * as _ from "lodash";
 import {ControllableChar} from "./ControllableChar";
+import {MapEntity} from "./MapEntity";
+import {EntitySnapshot} from "./Snapshot";
 import {
     base_actions,
     directions,
@@ -91,7 +93,7 @@ export class Map {
     private _interactable_objects_label_map: {[label: string]: InteractableObjects};
     private _bodies_positions: {
         [bounding_box_id: number]: {
-            [collision_index: number]: {[location_key: number]: (NPC | InteractableObjects)[]};
+            [collision_index: number]: {[location_key: number]: MapEntity[]};
         };
     };
     private _collision_layers_number: number;
@@ -938,7 +940,7 @@ export class Map {
     get_tile_bodies(tile_x_pos: number, tile_y_pos: number, collision_layer?: number) {
         const location_key = IntegerPairKey.get_key(tile_x_pos, tile_y_pos);
         collision_layer = collision_layer ?? this.collision_layer;
-        let objects: (NPC | InteractableObjects)[] = [];
+        let objects: MapEntity[] = [];
         if (collision_layer in this._bodies_positions[this.current_bounding_box_id]) {
             if (location_key in this._bodies_positions[this.current_bounding_box_id][collision_layer]) {
                 objects = this._bodies_positions[this.current_bounding_box_id][collision_layer][location_key];
@@ -952,7 +954,7 @@ export class Map {
      * @param instance the NPC or Interactable Object instance.
      * @returns whether the body is in the map or not.
      */
-    body_in_map(instance: NPC | InteractableObjects) {
+    body_in_map(instance: MapEntity) {
         if (!instance.body) {
             return false;
         }
@@ -982,15 +984,27 @@ export class Map {
         new_y: number,
         old_col_index: number,
         new_col_index: number,
-        instance: NPC | InteractableObjects
+        instance: MapEntity
     ) {
         this.remove_body_tile(instance, old_x, old_y, old_col_index);
-        if (new_col_index >= 0 && new_col_index in this._bodies_positions[this.current_bounding_box_id]) {
-            const new_location_key = IntegerPairKey.get_key(new_x, new_y);
-            if (new_location_key in this._bodies_positions[this.current_bounding_box_id][new_col_index]) {
-                this._bodies_positions[this.current_bounding_box_id][new_col_index][new_location_key].push(instance);
+        this.add_body_tile(instance, new_x, new_y, new_col_index);
+    }
+
+    /**
+     * Adds a NPC or an IO collision track to this map.
+     * @param instance the NPC or IO instance.
+     * @param x_tile the x tile position.
+     * @param y_tile the y tile position.
+     * @param collision_layer the collision index. If this map doesn't have it, nothing is added.
+     */
+    private add_body_tile(instance: MapEntity, x_tile: number, y_tile: number, collision_layer: number) {
+        const bodies_positions = this._bodies_positions[this.current_bounding_box_id][collision_layer];
+        if (bodies_positions) {
+            const location_key = IntegerPairKey.get_key(x_tile, y_tile);
+            if (location_key in bodies_positions) {
+                bodies_positions[location_key].push(instance);
             } else {
-                this._bodies_positions[this.current_bounding_box_id][new_col_index][new_location_key] = [instance];
+                bodies_positions[location_key] = [instance];
             }
         }
     }
@@ -1002,7 +1016,7 @@ export class Map {
      * @param collision_layer the collision index.
      * @param instance the NPC or IO instance.
      */
-    remove_body_tile(instance: NPC | InteractableObjects, x_tile?: number, y_tile?: number, collision_layer?: number) {
+    remove_body_tile(instance: MapEntity, x_tile?: number, y_tile?: number, collision_layer?: number) {
         x_tile = x_tile ?? instance.tile_x_pos;
         y_tile = y_tile ?? instance.tile_y_pos;
         collision_layer = collision_layer ?? instance.base_collision_layer;
@@ -1419,23 +1433,7 @@ export class Map {
             } else if (interactable_object.whirlwind_source) {
                 (interactable_object as WhirlwindSource).config_whirlwind_source();
             }
-            if (
-                (!snapshot_info &&
-                    interactable_object.base_collision_layer in this._bodies_positions[this.current_bounding_box_id]) ||
-                snapshot_info?.body_in_map
-            ) {
-                const bodies_positions =
-                    this._bodies_positions[this.current_bounding_box_id][interactable_object.base_collision_layer];
-                const location_key = IntegerPairKey.get_key(
-                    interactable_object.tile_x_pos,
-                    interactable_object.tile_y_pos
-                );
-                if (location_key in bodies_positions) {
-                    bodies_positions[location_key].push(interactable_object);
-                } else {
-                    bodies_positions[location_key] = [interactable_object];
-                }
-            }
+            this.config_body_tile(interactable_object, snapshot_info);
         }
     }
 
@@ -1459,17 +1457,17 @@ export class Map {
     config_single_npc(npc: NPC, map_index: number, custom_pos?: {x?: number; y?: number}) {
         const snapshot_info = this.data.snapshot_manager.snapshot?.map_data.npcs[map_index];
         npc.init_npc(this, snapshot_info, custom_pos);
-        if (
-            (!snapshot_info && npc.base_collision_layer in this._bodies_positions[this.current_bounding_box_id]) ||
-            snapshot_info?.body_in_map
-        ) {
-            const bodies_positions = this._bodies_positions[this.current_bounding_box_id][npc.base_collision_layer];
-            const location_key = IntegerPairKey.get_key(npc.tile_x_pos, npc.tile_y_pos);
-            if (location_key in bodies_positions) {
-                bodies_positions[location_key].push(npc);
-            } else {
-                bodies_positions[location_key] = [npc];
-            }
+        this.config_body_tile(npc, snapshot_info);
+    }
+
+    /**
+     * Adds the collision track of a NPC or an IO that was just initialized, unless it was saved without a body.
+     * @param instance the NPC or IO instance.
+     * @param snapshot_info the snapshot data of this instance, if the game is being restored.
+     */
+    private config_body_tile(instance: MapEntity, snapshot_info: EntitySnapshot) {
+        if (!snapshot_info || snapshot_info.body_in_map) {
+            this.add_body_tile(instance, instance.tile_x_pos, instance.tile_y_pos, instance.base_collision_layer);
         }
     }
 

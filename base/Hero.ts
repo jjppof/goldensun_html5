@@ -78,23 +78,25 @@ export class Hero extends ControllableChar {
         super(
             game,
             data,
-            key_name,
+            {
+                key_name: key_name,
+                x: initial_x,
+                y: initial_y,
+                action: initial_action,
+                animation: initial_direction,
+            },
             true,
             walk_speed,
             dash_speed,
             climb_speed,
-            false,
-            initial_x,
-            initial_y,
-            initial_action,
-            initial_direction
+            false
         );
         this.avoid_encounter = false;
         this.general_counter = 0;
     }
 
-    /** Gets the collision layer that the hero is. */
-    get collision_layer() {
+    /** The collision layer that the hero is. It's always the current one of the map. */
+    get base_collision_layer() {
         return this.data.map.collision_layer;
     }
 
@@ -243,37 +245,14 @@ export class Hero extends ControllableChar {
     }
 
     /**
-     * Activates or deactivates the hero.
-     * @param active whether you want to activate it or not.
+     * Sets whether the hero collides with anything or goes through everything.
+     * @param enable if true, the hero collides.
      */
-    toggle_active(active: boolean) {
-        if (active) {
+    protected toggle_bodies_contact(enable: boolean) {
+        if (enable) {
             this.sprite.body.setCollisionGroup(this.data.collision.hero_collision_group);
-            this.sprite.visible = true;
-            if (this.shadow) {
-                this.shadow.visible = true;
-            }
-            this._active = true;
         } else {
             this.sprite.body.clearCollision(this.data.collision.hero_collision_group);
-            this.sprite.visible = false;
-            if (this.shadow) {
-                this.shadow.visible = false;
-            }
-            this._active = false;
-        }
-    }
-
-    /**
-     * Sets the hero visibility.
-     * @param visible whether to be visible or not.
-     */
-    set_visible(visible: boolean) {
-        if (this.sprite) {
-            this.sprite.visible = visible;
-            if (this.shadow) {
-                this.shadow.visible = this.sprite.visible;
-            }
         }
     }
 

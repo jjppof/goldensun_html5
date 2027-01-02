@@ -1,6 +1,5 @@
 import {GoldenSun} from "./GoldenSun";
-import {ControllableChar} from "./ControllableChar";
-import {InteractableObjects} from "./interactable_objects/InteractableObjects";
+import {MapEntity} from "./MapEntity";
 import {FPS_MULT} from "./magic_numbers";
 
 /**
@@ -12,7 +11,7 @@ export class Camera {
 
     private game: Phaser.Game;
     private data: GoldenSun;
-    private _target: ControllableChar | InteractableObjects;
+    private _target: MapEntity;
     private _camera_shake_enable: boolean;
     private _following: boolean;
     private _unfollow_hero_on_shake: boolean;
@@ -75,7 +74,7 @@ export class Camera {
                     Camera.CAMERA_LERP,
                     Camera.CAMERA_LERP
                 );
-                this.game.camera.focusOn(this.target.body ?? this.target.sprite);
+                this.game.camera.focusOnXY(this.target.x, this.target.y);
             } else {
                 this.game.camera.unfollow();
                 let promise_resolve;

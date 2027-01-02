@@ -15,10 +15,11 @@ import {
 import {Footsteps} from "./utils/Footsteps";
 import {GoldenSun} from "./GoldenSun";
 import {SpriteBase} from "./SpriteBase";
+import {MapEntity, MapEntityInfo} from "./MapEntity";
+import {NPCSnapshot} from "./Snapshot";
 import {Map} from "./Map";
 import {Pushable} from "./interactable_objects/Pushable";
 import {RollablePillar} from "./interactable_objects/RollingPillar";
-import {StoragePosition} from "./Storage";
 import {FieldAbilities} from "field_abilities/FieldAbilities";
 import {climb_actions} from "./tile_events/ClimbEvent";
 import {NPC} from "NPC";
@@ -31,10 +32,7 @@ import * as _ from "lodash";
  * have this class as the parent class. This class gives a lot of resources to control
  * a char in the engine.
  */
-export abstract class ControllableChar {
-    private static readonly DEFAULT_SHADOW_KEYNAME = "shadow";
-    private static readonly DEFAULT_SHADOW_ANCHOR_X = 0.45;
-    private static readonly DEFAULT_SHADOW_ANCHOR_Y = 0.05;
+export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     private static readonly DEFAULT_SPRITE_ANCHOR_X = 0.5;
     private static readonly DEFAULT_SPRITE_ANCHOR_Y = 0.8;
     private static readonly SLIDE_ICE_SPEED = 95;
@@ -52,9 +50,6 @@ export abstract class ControllableChar {
         y: ControllableChar.DEFAULT_SPRITE_ANCHOR_Y,
     };
 
-    protected game: Phaser.Game;
-    protected data: GoldenSun;
-    private _key_name: string;
     private _is_npc: boolean;
 
     /* properties the controls the movement speed */
@@ -108,23 +103,7 @@ export abstract class ControllableChar {
     /** If true, animation play will be ignored. */
     public ignore_play: boolean;
 
-    protected storage_keys: {
-        position?: string;
-        action?: string;
-        animation?: string;
-        active?: string;
-    };
-    protected _sprite_info: SpriteBase;
-    /** The char main sprite object. */
-    public sprite: Phaser.Sprite;
-    /** The shadow sprite object. */
-    public shadow: Phaser.Sprite;
     protected _body_radius: number;
-    protected _tile_x_pos: number;
-    protected _tile_y_pos: number;
-
-    protected _current_action: string | base_actions;
-    protected _current_animation: string;
 
     /** The direction that the char is moving. */
     protected _current_direction: number;
@@ -156,23 +135,16 @@ export abstract class ControllableChar {
     /** If true, it will assume that this char is walking over a stair. This will impact this char facing direction. */
     public on_stair: boolean;
 
-    private _colorize_filter: Phaser.Filter.Colorize;
-    private _levels_filter: Phaser.Filter.Levels;
-    private _color_blend_filter: Phaser.Filter.ColorBlend;
-    private _hue_filter: Phaser.Filter.Hue;
-    private _tint_filter: Phaser.Filter.Tint;
-    private _gray_filter: Phaser.Filter.Gray;
-    private _flame_filter: Phaser.Filter.Flame;
-    private _watery_filter: Phaser.Filter.Watery;
-    private _outline_filter: Phaser.Filter.Outline;
-    private _glow_filter: Phaser.Filter.Glow;
-    private _pixel_shift_filter: Phaser.Filter.PixelShift;
-    private _active_filters: {[key in engine_filters]?: boolean};
+    protected filters: MapEntity["filters"] & {
+        [engine_filters.OUTLINE]: Phaser.Filter.Outline;
+        [engine_filters.GLOW]: Phaser.Filter.Glow;
+        [engine_filters.WATERY]: Phaser.Filter.Watery;
+        [engine_filters.PIXEL_SHIFT]: Phaser.Filter.PixelShift;
+    };
     protected _push_timer: Phaser.Timer;
     private _footsteps: Footsteps;
     private _sweat_drops: Phaser.Sprite;
     protected look_target: ControllableChar = null;
-    protected _active: boolean;
     protected _emoticon_sprite: Phaser.Sprite;
     /**
      * A mask that contains in which directions the hero is colliding. Example:
@@ -186,7 +158,6 @@ export abstract class ControllableChar {
     private _rotating_elapsed: number;
     private _rotating_frame_index: number;
     private _default_scale: {x: number; y: number};
-    protected _shapes_collision_active: boolean;
     /** The function used to stop this char casting aura. */
     public casting_aura_stop_function: ReturnType<typeof FieldAbilities.init_cast_aura>;
     private animation_change_callbacks: {[key: number]: () => void};
@@ -194,24 +165,16 @@ export abstract class ControllableChar {
     constructor(
         game: Phaser.Game,
         data: GoldenSun,
-        key_name: string,
+        entity_info: MapEntityInfo,
         enable_footsteps: boolean,
         walk_speed: number,
         dash_speed: number,
         climb_speed: number,
         is_npc: boolean,
-        initial_x?: number,
-        initial_y?: number,
-        initial_action?: string | base_actions,
-        initial_animation?: string,
-        storage_keys?: ControllableChar["storage_keys"],
-        active?: boolean,
         force_char_stop_in_event?: boolean,
         force_idle_action_in_event?: boolean
     ) {
-        this.game = game;
-        this.data = data;
-        this._key_name = key_name;
+        super(game, data, entity_info);
         this._current_speed = {x: 0, y: 0};
         this._temp_speed = {x: 0, y: 0};
         this._force_diagonal_speed = {x: 0, y: 0};
@@ -239,58 +202,18 @@ export abstract class ControllableChar {
         this.walking_over_rope = false;
         this.climbing_rope = false;
         this._is_npc = is_npc;
-        this._sprite_info = null;
-        this.sprite = null;
-        this.shadow = null;
         this._rotating = false;
         this._body_radius = 0;
-        this.storage_keys = storage_keys ?? {};
-        this._active = active ?? true;
-        if (this.storage_keys.active !== undefined) {
-            this._active = this.data.storage.get(this.storage_keys.active) as boolean;
-        }
-        if (this.storage_keys.position !== undefined) {
-            const position = this.data.storage.get(this.storage_keys.position) as StoragePosition;
-            initial_x = position.x;
-            initial_y = position.y;
-        }
-        this._tile_x_pos = initial_x;
-        this._tile_y_pos = initial_y;
-        this._current_action =
-            this.storage_keys.action !== undefined
-                ? (this.data.storage.get(this.storage_keys.action) as string)
-                : initial_action;
-        initial_animation =
-            this.storage_keys.animation !== undefined
-                ? (this.data.storage.get(this.storage_keys.animation) as string)
-                : initial_animation;
-        this._current_direction = initial_animation in directions ? directions[initial_animation] : null;
-        this._current_animation = initial_animation;
+        this._current_direction = this.current_animation in directions ? directions[this.current_animation] : null;
         this._required_direction = null;
         this._transition_direction = this.current_direction;
         this._ice_slide_direction = null;
-        this._colorize_filter = this.game.add.filter("Colorize") as Phaser.Filter.Colorize;
-        this._levels_filter = this.game.add.filter("Levels") as Phaser.Filter.Levels;
-        this._color_blend_filter = this.game.add.filter("ColorBlend") as Phaser.Filter.ColorBlend;
-        this._hue_filter = this.game.add.filter("Hue") as Phaser.Filter.Hue;
-        this._tint_filter = this.game.add.filter("Tint") as Phaser.Filter.Tint;
-        this._gray_filter = this.game.add.filter("Gray") as Phaser.Filter.Gray;
-        this._flame_filter = this.game.add.filter("Flame") as Phaser.Filter.Flame;
-        this._watery_filter = this.game.add.filter("Watery") as Phaser.Filter.Watery;
-        this._outline_filter = this.game.add.filter("Outline") as Phaser.Filter.Outline;
-        this._glow_filter = this.game.add.filter("Glow") as Phaser.Filter.Glow;
-        this._pixel_shift_filter = this.game.add.filter("PixelShift") as Phaser.Filter.PixelShift;
-        this._active_filters = {
-            [engine_filters.COLORIZE]: false,
-            [engine_filters.OUTLINE]: false,
-            [engine_filters.GLOW]: false,
-            [engine_filters.LEVELS]: false,
-            [engine_filters.COLOR_BLEND]: false,
-            [engine_filters.HUE]: false,
-            [engine_filters.TINT]: false,
-            [engine_filters.GRAY]: false,
-            [engine_filters.FLAME]: false,
-            [engine_filters.WATERY]: false,
+        this.filters = {
+            ...this.filters,
+            [engine_filters.OUTLINE]: this.game.add.filter("Outline") as Phaser.Filter.Outline,
+            [engine_filters.GLOW]: this.game.add.filter("Glow") as Phaser.Filter.Glow,
+            [engine_filters.WATERY]: this.game.add.filter("Watery") as Phaser.Filter.Watery,
+            [engine_filters.PIXEL_SHIFT]: this.game.add.filter("PixelShift") as Phaser.Filter.PixelShift,
         };
         this.trying_to_push = false;
         this._trying_to_push_direction = null;
@@ -299,7 +222,6 @@ export abstract class ControllableChar {
         this._footsteps = this.enable_footsteps ? new Footsteps(this.game, this.data, this) : null;
         this.crop_texture = false;
         this.shadow_following = true;
-        this._shapes_collision_active = false;
         this.force_char_stop_in_event = force_char_stop_in_event ?? true;
         this.force_idle_action_in_event = force_idle_action_in_event ?? true;
         this._sweat_drops = null;
@@ -310,74 +232,15 @@ export abstract class ControllableChar {
         this.animation_change_callbacks = {};
     }
 
-    /** The char key. */
-    get key_name() {
-        return this._key_name;
-    }
     /** Whether the char is npc or hero. */
     get is_npc() {
         return this._is_npc;
-    }
-
-    /** The current x tile position. */
-    get tile_x_pos() {
-        return this._tile_x_pos;
-    }
-    /** The current y tile position. */
-    get tile_y_pos() {
-        return this._tile_y_pos;
-    }
-    /** Gets the tile pos object for this char. */
-    get tile_pos() {
-        return {
-            x: this._tile_x_pos,
-            y: this._tile_y_pos,
-        };
-    }
-
-    /** Gets the current x position in px. */
-    get x(): number {
-        return this.sprite.body ? this.sprite.body.x : this.sprite.x;
-    }
-    /** Gets the current y position in px. */
-    get y(): number {
-        return this.sprite.body ? this.sprite.body.y : this.sprite.y;
-    }
-    /** Sets the current x position in px. */
-    set x(x: number) {
-        if (this.sprite.body) {
-            this.sprite.body.x = x;
-        } else if (this.sprite) {
-            this.sprite.x = x;
-        }
-    }
-    /** Sets the current y position in px. */
-    set y(y: number) {
-        if (this.sprite.body) {
-            this.sprite.body.y = y;
-        } else if (this.sprite) {
-            this.sprite.y = y;
-        }
-    }
-
-    /** This char width. */
-    get width() {
-        return this.sprite.width;
-    }
-    /** This char height. */
-    get height() {
-        return this.sprite.height;
     }
 
     /** This char collision body radius. */
     get body_radius() {
         return this._body_radius;
     }
-    /** Whether this char is active. */
-    get active() {
-        return this._active;
-    }
-
     /** The current active direction of this char according to it movement. */
     get current_direction() {
         return this._current_direction;
@@ -405,57 +268,21 @@ export abstract class ControllableChar {
         return this._trying_to_push_direction;
     }
 
-    /** The SpriteBase object of this char. */
-    get sprite_info() {
-        return this._sprite_info;
-    }
-    /** The Phaser.Filter that controls the colors of the texture of this char sprite. */
-    get colorize_filter() {
-        return this._colorize_filter;
-    }
-    /** The Phaser.Filter that controls the color levels of the texture of this char sprite. */
-    get levels_filter() {
-        return this._levels_filter;
-    }
-    /** The Phaser.Filter that controls the blend of colors of the texture of this char sprite. */
-    get color_blend_filter() {
-        return this._color_blend_filter;
-    }
-    /** The Phaser.Filter that controls the hue of the texture of this char sprite. */
-    get hue_filter() {
-        return this._hue_filter;
-    }
-    /** The Phaser.Filter that tints the texture of this char sprite. */
-    get tint_filter() {
-        return this._tint_filter;
-    }
-    /** The Phaser.Filter that controls the saturation of the texture of this char sprite. */
-    get gray_filter() {
-        return this._gray_filter;
-    }
-    /** The Phaser.Filter that sets flame colors into char sprite. */
-    get flame_filter() {
-        return this._flame_filter;
-    }
     /** The Phaser.Filter that sets water colors into char sprite. */
     get watery_filter() {
-        return this._watery_filter;
-    }
-    /** An object containing which filters are active in this char. */
-    get active_filters() {
-        return this._active_filters;
+        return this.filters.watery;
     }
     /** The Phaser.Filter that activates an outline in this char sprite. */
     get outline_filter() {
-        return this._outline_filter;
+        return this.filters.outline;
     }
     /** The Phaser.Filter that activates a glow in this char sprite. */
     get glow_filter() {
-        return this._glow_filter;
+        return this.filters.glow;
     }
     /** The Phaser.Filter that ashifts the texture of this char sprite. */
     get pixel_shift_filter() {
-        return this._pixel_shift_filter;
+        return this.filters.pixel_shift;
     }
     /** The Footsteps object (in the case this char is letting footprints in the ground). */
     get footsteps() {
@@ -487,32 +314,10 @@ export abstract class ControllableChar {
         return this._extra_speed_force;
     }
 
-    /** The char current action. */
-    get current_action() {
-        return this._current_action;
+    /** The collision layer that this char is. */
+    get collision_layer() {
+        return this.base_collision_layer;
     }
-    /** The char current animation. */
-    get current_animation() {
-        return this._current_animation;
-    }
-
-    /** This char body if available. */
-    get body(): Phaser.Physics.P2.Body {
-        return this.sprite?.body ?? null;
-    }
-
-    /** Returns whether it's an IO. Always returns false. */
-    get is_interactable_object() {
-        return false;
-    }
-
-    /** Whether the shapes of this char body are active (colliding) or not. */
-    get shapes_collision_active() {
-        return this._shapes_collision_active;
-    }
-
-    /** The collision layer that this NPC is. */
-    abstract get collision_layer();
 
     /**
      * Returns whether this char is in action;
@@ -625,52 +430,6 @@ export abstract class ControllableChar {
     }
 
     /**
-     * Initialize the shadow sprite of this char.
-     * @param group the group where the shadow sprite is going to be inserted.
-     * @param options options to be set like anchor values and whether it's a world map.
-     */
-    set_shadow(
-        group: Phaser.Group,
-        options?: {
-            key_name?: string;
-            shadow_anchor_x?: number;
-            shadow_anchor_y?: number;
-            is_world_map?: boolean;
-        }
-    ) {
-        const key_name = options?.key_name ?? ControllableChar.DEFAULT_SHADOW_KEYNAME;
-        const shadow_anchor_x = options?.shadow_anchor_x ?? ControllableChar.DEFAULT_SHADOW_ANCHOR_X;
-        const shadow_anchor_y = options?.shadow_anchor_y ?? ControllableChar.DEFAULT_SHADOW_ANCHOR_Y;
-        this.shadow = group.create(0, 0, key_name);
-        this.shadow.sort_function = () => {
-            if (
-                this.data.middlelayer_group.getChildIndex(this.shadow) >
-                this.data.middlelayer_group.getChildIndex(this.sprite)
-            ) {
-                this.data.middlelayer_group.setChildIndex(
-                    this.shadow,
-                    this.data.middlelayer_group.getChildIndex(this.sprite)
-                );
-            } else {
-                this.data.middlelayer_group.setChildIndex(
-                    this.shadow,
-                    this.data.middlelayer_group.getChildIndex(this.sprite) - 1
-                );
-            }
-        };
-        if (!this.active) {
-            this.shadow.visible = false;
-        }
-        this.shadow.blendMode = PIXI.blendModes.MULTIPLY;
-        this.shadow.disableRoundPx = true;
-        this.shadow.anchor.setTo(shadow_anchor_x, shadow_anchor_y);
-        this.shadow.base_collision_layer = this.collision_layer;
-        const scale_x = options?.is_world_map ? numbers.WORLD_MAP_SPRITE_SCALE_X : 1;
-        const scale_y = options?.is_world_map ? numbers.WORLD_MAP_SPRITE_SCALE_Y : 1;
-        this.shadow.scale.setTo(scale_x, scale_y);
-    }
-
-    /**
      * Activate or deactivate target looking.
      * @param active Whether you want to activate or deactivate.
      * @param target The target char whether this char is going keep looking.
@@ -693,17 +452,6 @@ export abstract class ControllableChar {
         const angle = range_360(Math.atan2(y, x));
         const direction = (1 + Math.floor((angle - numbers.degree45_half) / numbers.degree45)) & 7;
         this.set_direction(direction, true);
-    }
-
-    /**
-     * Changes the collision layer of this char.
-     * @param layer the collision layer index.
-     */
-    set_collision_layer(layer: number) {
-        this.sprite.base_collision_layer = layer;
-        if (this.shadow) {
-            this.shadow.base_collision_layer = layer;
-        }
     }
 
     /**
@@ -774,30 +522,7 @@ export abstract class ControllableChar {
                 callback();
             }
         }
-        if (SpriteBase.getSpriteAction(this.sprite) !== action) {
-            const sprite_key = this.sprite_info.getSpriteKey(action);
-            this.sprite.loadTexture(sprite_key);
-        }
-        const animation_key = this.sprite_info.getAnimationKey(action, animation);
-        if (!this.sprite.animations.getAnimation(animation_key)) {
-            this.sprite_info.setAnimation(this.sprite, action);
-        }
-        const animation_obj = this.sprite.animations.getAnimation(animation_key);
-        if (!animation_obj) {
-            this.data.logger.log_message("Invalid animation key:" + animation_key);
-        }
-        if (reversed !== undefined) {
-            animation_obj.reversed = reversed;
-        }
-        if (start) {
-            if (reset_before_start) {
-                animation_obj.stop(true);
-            }
-            this.sprite.animations.play(animation_key, frame_rate, loop);
-        } else {
-            animation_obj.stop(true);
-        }
-        return animation_obj;
+        return this.play_sprite_animation(action, animation, start, frame_rate, loop, reset_before_start, reversed);
     }
 
     /**
@@ -1226,16 +951,11 @@ export abstract class ControllableChar {
     }
 
     /**
-     * The update function for the shadow sprite.
+     * The update function for the shadow sprite. Does nothing if the shadow isn't following this char.
      */
     update_shadow() {
-        if (!this.shadow || !this.shadow_following || !this.active || !this.sprite) return;
-        if (this.sprite.body) {
-            this.shadow.x = this.sprite.body.x;
-            this.shadow.y = this.sprite.body.y;
-        } else {
-            this.shadow.x = this.sprite.x;
-            this.shadow.y = this.sprite.y;
+        if (this.shadow_following) {
+            super.update_shadow();
         }
     }
 
@@ -1306,30 +1026,6 @@ export abstract class ControllableChar {
             this.sprite.mask.y = this.sprite.centerY - (this.sprite.height >> 1);
             if (this.data.map.is_world_map) {
                 this.check_half_crop_tile(force);
-            }
-        }
-    }
-
-    /**
-     * Sets or unsets a Phaser.Filter in this char.
-     * @param filter the filter you want to set.
-     * @param set whether it's to set or unset the filter.
-     */
-    manage_filter(filter: Phaser.Filter, set: boolean) {
-        this.active_filters[filter.key] = set;
-        if (set) {
-            if (this.sprite.filters && !this.sprite.filters.includes(filter)) {
-                this.sprite.filters = [...this.sprite.filters, filter];
-            } else if (!this.sprite.filters) {
-                this.sprite.filters = [filter];
-            }
-        } else {
-            if (this.sprite.filters?.includes(filter)) {
-                if (this.sprite.filters.length === 1) {
-                    this.sprite.filters = undefined;
-                } else {
-                    this.sprite.filters = this.sprite.filters.filter(f => f !== filter);
-                }
             }
         }
     }
@@ -1457,12 +1153,6 @@ export abstract class ControllableChar {
             this.manage_filter(this.tint_filter, false);
         }
     }
-
-    /**
-     * Activates or deactivates this char.
-     * @param active if true, activates it.
-     */
-    abstract toggle_active(active: boolean): void;
 
     /**
      * Stops the char movement.
@@ -1756,9 +1446,8 @@ export abstract class ControllableChar {
      * @param position the x/y positions in px.
      */
     set_position(position: {x?: number; y?: number}, update_shadow: boolean = true) {
-        const obj = this.sprite.body ?? this.sprite;
-        obj.x = position.x ?? obj.x;
-        obj.y = position.y ?? obj.y;
+        this.x = position.x ?? this.x;
+        this.y = position.y ?? this.y;
         if (update_shadow) {
             this.update_shadow();
         }
@@ -2152,19 +1841,6 @@ export abstract class ControllableChar {
             });
             on_animation_end();
         });
-    }
-
-    /**
-     * Sets whether the collision body of this char is enable or not.
-     * @param enable if true, activates the collision.
-     */
-    toggle_collision(enable: boolean) {
-        const prev_collision_state = this._shapes_collision_active;
-        if (this.sprite?.body) {
-            this.sprite.body.data.shapes.forEach(shape => (shape.sensor = !enable));
-            this._shapes_collision_active = enable;
-        }
-        return prev_collision_state;
     }
 
     /**

@@ -2,8 +2,6 @@ import {ControllableChar} from "../ControllableChar";
 import {Map} from "../Map";
 import {base_actions, directions, get_centered_pos_in_px, get_distance, get_tile_position} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
-import {SnapshotData} from "../Snapshot";
-import {GoldenSun} from "../GoldenSun";
 import * as _ from "lodash";
 import {GameEvent, game_event_origin} from "../game_events/GameEvent";
 
@@ -24,72 +22,8 @@ export class RollablePillar extends InteractableObjects {
     private _after_rolling_events: GameEvent[];
     private _on_rolling_start_events: GameEvent[];
 
-    constructor(
-        game: Phaser.Game,
-        data: GoldenSun,
-        key_name: string,
-        map_index: number,
-        x: number,
-        y: number,
-        storage_keys: InteractableObjects["storage_keys"],
-        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
-        base_collision_layer: number,
-        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
-        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
-        anchor_x: number,
-        anchor_y: number,
-        scale_x: number,
-        scale_y: number,
-        block_climb_collision_layer_shift: number,
-        events_info: InteractableObjects["tile_events_info"],
-        enable: boolean,
-        entangled_by_bush: boolean,
-        toggle_enable_events: {event: any; on_enable: boolean}[],
-        label: string,
-        allow_jumping_over_it: boolean,
-        allow_jumping_through_it: boolean,
-        psynergies_info: InteractableObjects["_psynergies_info"],
-        has_shadow: boolean,
-        animation: string,
-        action: string,
-        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
-        affected_by_reveal: boolean,
-        active: boolean,
-        visible: boolean
-    ) {
-        super(
-            game,
-            data,
-            key_name,
-            map_index,
-            x,
-            y,
-            storage_keys,
-            allowed_tiles,
-            base_collision_layer,
-            not_allowed_tiles,
-            object_drop_tiles,
-            anchor_x,
-            anchor_y,
-            scale_x,
-            scale_y,
-            block_climb_collision_layer_shift,
-            events_info,
-            enable,
-            entangled_by_bush,
-            toggle_enable_events,
-            label,
-            allow_jumping_over_it,
-            allow_jumping_through_it,
-            psynergies_info,
-            has_shadow,
-            animation,
-            action,
-            snapshot_info,
-            affected_by_reveal,
-            active,
-            visible
-        );
+    constructor(...args: ConstructorParameters<typeof InteractableObjects>) {
+        super(...args);
         this._rollable = true;
         this._pillar_is_stuck = this.snapshot_info?.state_by_type.rollable?.pillar_is_stuck ?? false;
         this._after_rolling_events = [];
@@ -354,7 +288,7 @@ export class RollablePillar extends InteractableObjects {
     ) {
         this._on_rolling_start_events.forEach(async e => e.fire());
 
-        this.play("rolling");
+        this.play(this.current_action, "rolling");
 
         const rolling_sound = this.data.audio.play_se("misc/rolling");
         rolling_sound.loop = true;
@@ -474,7 +408,7 @@ export class RollablePillar extends InteractableObjects {
         const anim_start_delay = RollablePillar.ROLLING_SPEED_PER_TILE * fall_speed_multiplier;
         fall_anim_timer.add(anim_start_delay, () => {
             this.data.audio.play_se("misc/fall_into_water");
-            const anim = this.play("falling");
+            const anim = this.play(this.current_action, "falling");
             anim.onComplete.addOnce(promise_resolve_anim);
         });
         fall_anim_timer.start();
@@ -497,7 +431,7 @@ export class RollablePillar extends InteractableObjects {
 
         await Promise.all([promise_tween, promise_anim]);
 
-        this.play("floating");
+        this.play(this.current_action, "floating");
 
         this._pillar_is_stuck = true;
     }

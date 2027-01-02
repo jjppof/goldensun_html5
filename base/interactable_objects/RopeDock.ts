@@ -2,8 +2,6 @@ import {degree90} from "../magic_numbers";
 import {Map} from "../Map";
 import {get_centered_pos_in_px, get_distance, range_360} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
-import {SnapshotData} from "../Snapshot";
-import {GoldenSun} from "../GoldenSun";
 import * as _ from "lodash";
 
 /**
@@ -57,72 +55,8 @@ export class RopeDock extends InteractableObjects {
     /** Array of booleans that says whether a frag can swing or not. */
     private _frag_able_to_swing: boolean[];
 
-    constructor(
-        game: Phaser.Game,
-        data: GoldenSun,
-        key_name: string,
-        map_index: number,
-        x: number,
-        y: number,
-        storage_keys: InteractableObjects["storage_keys"],
-        allowed_tiles: Parameters<InteractableObjects["parse_allowed_tiles"]>[0],
-        base_collision_layer: number,
-        not_allowed_tiles: InteractableObjects["not_allowed_tiles"],
-        object_drop_tiles: InteractableObjects["_object_drop_tiles"],
-        anchor_x: number,
-        anchor_y: number,
-        scale_x: number,
-        scale_y: number,
-        block_climb_collision_layer_shift: number,
-        events_info: InteractableObjects["tile_events_info"],
-        enable: boolean,
-        entangled_by_bush: boolean,
-        toggle_enable_events: {event: any; on_enable: boolean}[],
-        label: string,
-        allow_jumping_over_it: boolean,
-        allow_jumping_through_it: boolean,
-        psynergies_info: InteractableObjects["_psynergies_info"],
-        has_shadow: boolean,
-        animation: string,
-        action: string,
-        snapshot_info: SnapshotData["map_data"]["interactable_objects"][0],
-        affected_by_reveal: boolean,
-        active: boolean,
-        visible: boolean
-    ) {
-        super(
-            game,
-            data,
-            key_name,
-            map_index,
-            x,
-            y,
-            storage_keys,
-            allowed_tiles,
-            base_collision_layer,
-            not_allowed_tiles,
-            object_drop_tiles,
-            anchor_x,
-            anchor_y,
-            scale_x,
-            scale_y,
-            block_climb_collision_layer_shift,
-            events_info,
-            enable,
-            entangled_by_bush,
-            toggle_enable_events,
-            label,
-            allow_jumping_over_it,
-            allow_jumping_through_it,
-            psynergies_info,
-            has_shadow,
-            animation,
-            action,
-            snapshot_info,
-            affected_by_reveal,
-            active,
-            visible
-        );
+    constructor(...args: ConstructorParameters<typeof InteractableObjects>) {
+        super(...args);
         this._is_rope_dock = true;
         this._dest_rope_dock = null;
         this.swing_tween = null;
@@ -200,9 +134,9 @@ export class RopeDock extends InteractableObjects {
      */
     initialize_rope(map: Map) {
         if (this.tied) {
-            this.play(RopeDock.ROPE_DOCK_TIED, RopeDock.ROPE_DOCK_KEY);
+            this.play(RopeDock.ROPE_DOCK_KEY, RopeDock.ROPE_DOCK_TIED);
         } else {
-            this.play(RopeDock.ROPE_DOCK_EMPTY, RopeDock.ROPE_DOCK_KEY);
+            this.play(RopeDock.ROPE_DOCK_KEY, RopeDock.ROPE_DOCK_EMPTY);
         }
 
         if (this._is_starting_dock) {
@@ -231,7 +165,7 @@ export class RopeDock extends InteractableObjects {
      */
     tie() {
         this._tied = true;
-        this.play(RopeDock.ROPE_DOCK_TIED, RopeDock.ROPE_DOCK_KEY);
+        this.play(RopeDock.ROPE_DOCK_KEY, RopeDock.ROPE_DOCK_TIED);
         if (!this.dest_rope_dock.tied) {
             this.dest_rope_dock.tie();
         }
