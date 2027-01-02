@@ -6,9 +6,12 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 
 ## Bugs that the demo's content can trigger
 
-1. **The shop logs errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
-2. **Who acts twice in a round can use the same Djinni both times**, as Kite allows. In the original games, choosing it again plays the error sound and says "Cannot use the same Djinni twice.".
-3. **The Aura Gloves do nothing when they're used.** In `items_db.json`, their ability (`aura_gloves`, that raises the resistances) is in `unleash_ability` instead of `use_ability`.
+1. **The shop and the item menu log errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
+2. **Cancelling a summon forgets the Djinn that the other chars took for theirs.** If a char chose a summon, and the next one picks another but goes back instead of choosing the target, the list shows as available summons that there aren't enough Djinn for. In `on_ability_choose()` of `MainBattleMenu.ts`, cancelling subtracts the whole count of taken Djinn (`summon_used_djinn`) instead of what that summon requires.
+
+## Bugs that need content the demo doesn't have
+
+1. **Choosing a Djinni whose `ability_key_name` isn't its own `key_name` freezes the battle.** `MainBattleMenu.ts` and `Battle.ts` look for the Djinni with the key of its ability.
 
 ## Types
 
