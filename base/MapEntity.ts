@@ -658,6 +658,7 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
      * @param y the y position of the center of the ring in px.
      * @param count the number of dust sprites.
      * @param duration the time that the dust takes to spread in ms.
+     * @returns returns a promise to the animation end.
      */
     protected async spread_dust(x: number, y: number, count: number = 7, duration: number = 400) {
         const dust_sprite_base = this.data.info.misc_sprite_base_list[MapEntity.DUST_KEY];
