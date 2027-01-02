@@ -1,6 +1,6 @@
 # Session 6
 
-2027-01-01. Fixed the two bugs of `.claude/todos.md` that weren't postponed, and two more that came up on the way.
+2027-01-01. Fixed the two bugs of `.claude/todos.md` that weren't postponed, and two more that came up on the way. Then did what it had about the wiki.
 
 ## Done
 
@@ -8,6 +8,7 @@
 - The Aura Gloves work when they're used in battle: they raise the resistances of an ally by 40, like Ward. Their ability was in `unleash_ability` instead of `use_ability`.
 - A summon takes its Djinn only once its target is chosen. Going back before that made the list forget the Djinn that the other chars had taken, and it offered summons that there weren't enough for.
 - The engine logs an error when the `ability_key_name` of a Djinni isn't its `key_name`.
+- Wiki: the rule about the keys of the Djinn, the properties that `.claude/todos.md` listed as missing, and `PSY1` to `PSY4`, which `initial_shortcuts` needs. The ones that the engine doesn't read are gone or have the right name. The values of the two ellipse sequences are radii in pixels, in spite of their names.
 
 ## Decisions
 
@@ -15,4 +16,4 @@
 
 ## Not done
 
-- The wiki doesn't say so yet. It's in `.claude/todos.md`.
+- The other properties that the wiki lacks, which came up when comparing it with the types. They're in `.claude/todos.md`.

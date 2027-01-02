@@ -30,6 +30,7 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 - Pass the database entry to the constructors that take 20 to 55 positional arguments, such as `Ability`, `Item`, `NPC` and `BattleAnimation`, now that the entries have types.
 - Remove the repeated logic for buying an item, marked with a todo in `BuyArtifactsMenu.ts`.
 - Avoid creating four arrays on each call of `sort_sprites()` in `Map.ts`.
+- Remove the effect types `flee` and `encounters` from `Effect.ts`, or make them work. The engine accepts them, but they don't do anything.
 
 ## Features
 
@@ -41,10 +42,7 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 
 ## Wiki
 
-- Add the properties it lacks. The types explain them:
-  - Items: `items_after_forge`. Main chars: `special_class_type` and `broken`. NPCs: `shadow_key`, `shadow_anchor_x` and `shadow_anchor_y`
-  - Maps: `collision_embedded`, `collision_key_names` and `collision_files`
-  - Init: `force_desired_fps`, `initial_shortcuts`, `azerty_inputs`, `gamepad` and `gamepad_*`
-  - Battle animations: the ones in "Properties that aren't on the wiki" of `.claude/specs/battle-animations.md`
-- Say on `Djinn` that `ability_key_name` must be the same as `key_name`. The engine logs an error if it isn't.
-- Remove or correct the ones the engine doesn't read: `trails_mode`, `force_stage_update`, `bringToFront` (it's `bringToTop`) and `sufix` (it's `suffix`). The effect types `flee` and `encounters` don't do anything either: remove them, or make them work.
+- Add the properties it still lacks. The types explain them:
+  - NPCs: `initial_animation`, in `actions`
+  - Battle animations: `shift_direction` and `round_final_value`, in `x_sequence` and the ones like it
+  - Particles: about 30, such as `transform_control`, `gravity_well`, `radiate`, `tween_emitter` and `random_animation_start`

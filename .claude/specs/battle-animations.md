@@ -29,17 +29,9 @@ The wiki documents nearly every recipe property on `Battle-animations`, particle
 
 ## Properties that aren't on the wiki
 
-- `follow_caster` (top level): when true, the recipe's sprites move along with the caster.
-- `x_ellipse_axis_factor_sequence`, `y_ellipse_axis_factor_sequence`: change the size of the ellipse the fighters stand on. Same properties as `x_sequence`.
-- `misc_sequence`: `{"type": "trail_toggle", "start_delay": 2500, "sprite_index": 0}` switches a sprite's trail on or off. It always toggles, whatever its `value` says.
-- `wait_for_index` (in `play_sequence`): start when the entry at that index has finished playing.
-- `lighting_sequence` (this spelling): draws lightning. See `ray_db.json`.
-  - `from`, `to`: each has a `pos` with `x` and `y` (pixels or a name such as `"targets"`), a fixed offset `delta`, and a random spread `range_delta`
-  - `duration`: how long each bolt shows. Required
-  - `count`, `interval_time`: how many bolts, and the time between them
-  - `roughness`: how jagged they are, 0.01 by default
-  - `glow`, `trail`, `trail_factor`, `trail_count`, `trail_colorize`, `render_position`, `bring_to_top`, `send_to_back`: appearance
-  - `thickness` is read but has no effect
+- `shift_direction` (next to `shift`): for a `to` such as `"targets"`, a positive `shift` goes towards the center of the screen with `"in_center"`, and away from it with `"out_center"`, whichever side the fighter is on.
+- `round_final_value` (next to `to`): rounds the final value down.
+- `thickness` in `lighting_sequence` and `value` in `misc_sequence`: the types accept them, but they have no effect.
 
 ## Why an animation hangs
 
