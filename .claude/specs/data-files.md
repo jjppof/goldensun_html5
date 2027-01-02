@@ -17,7 +17,7 @@ Entries are identified by `key_name` unless noted. `Databases` in `base/initiali
 | `bgm_db` (by `key`) | audio files | `BGMs` |
 | `classes_db` (list under `classes`) | abilities | `Classes` |
 | `custom_field_psynergies_db` | script files loaded at startup | none |
-| `djinni_db` | abilities | `Djinn` |
+| `djinni_db` | abilities (same key) | `Djinn` |
 | `enemies_db` | abilities, items | `Enemies` |
 | `enemies_parties_db` | enemies, djinni | `Enemies-Parties` |
 | `inn_db` (by `inn_id`) | nothing | none |

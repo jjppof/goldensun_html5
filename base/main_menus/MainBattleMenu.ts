@@ -262,7 +262,6 @@ export class MainBattleMenu {
             this.data.info.party_data.members[this.current_char_index],
             (ability: string, item_slot: ItemSlot) => {
                 if (ability) {
-                    let summon_used_djinn: {[element: string]: number} = null;
                     let djinn_key_name: string;
 
                     if (action_type === "djinni") {
@@ -270,13 +269,6 @@ export class MainBattleMenu {
                         if (this.data.info.djinni_list[ability].status === djinn_status.STANDBY) {
                             ability = "set_djinn";
                         }
-                    } else if (action_type === "summon") {
-                        const requirements = this.data.info.summons_list[ability].requirements;
-                        summon_used_djinn = _.mapValues(this.djinni_already_used, (value, elem) => {
-                            return value + requirements[elem];
-                        });
-
-                        this.djinni_already_used = summon_used_djinn;
                     }
 
                     this.description_window.hide();
@@ -285,6 +277,14 @@ export class MainBattleMenu {
                         action_type,
                         (targets: Target[]) => {
                             if (targets) {
+                                if (action_type === "summon") {
+                                    //its djinn are taken only now, since the char can still go back before this
+                                    const requirements = this.data.info.summons_list[ability].requirements;
+                                    this.djinni_already_used = _.mapValues(this.djinni_already_used, (value, elem) => {
+                                        return value + requirements[elem];
+                                    });
+                                }
+
                                 this.abilities[
                                     this.data.info.party_data.members[this.current_char_index].key_name
                                 ].push({
@@ -299,12 +299,6 @@ export class MainBattleMenu {
                                 this.inner_horizontal_menu.activate();
                                 this.change_char(FORWARD);
                             } else {
-                                if (summon_used_djinn) {
-                                    this.djinni_already_used = _.mapValues(this.djinni_already_used, (value, elem) => {
-                                        return value - summon_used_djinn[elem];
-                                    });
-                                }
-
                                 this.description_window.show();
                                 window.show();
                             }

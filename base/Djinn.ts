@@ -25,6 +25,7 @@ export type DjinnData = {
     name: string;
     description: string;
     element: BasicElement;
+    /** The ability that it unleashes. It must have the same key as the Djinni. */
     ability_key_name: string;
     hp_boost: number;
     pp_boost: number;

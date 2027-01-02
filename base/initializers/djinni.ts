@@ -1,5 +1,6 @@
 import {GoldenSun} from "../GoldenSun";
 import {Djinn, DjinnData} from "../Djinn";
+import {msg_types} from "../Logger";
 import {GameInfo} from "./initialize_info";
 
 export function initialize_djinni(data: GoldenSun, djinni_db: DjinnData[]) {
@@ -7,6 +8,12 @@ export function initialize_djinni(data: GoldenSun, djinni_db: DjinnData[]) {
     for (let i = 0; i < djinni_db.length; ++i) {
         const djinn_data = djinni_db[i];
         if (djinn_data.key_name) {
+            if (djinn_data.ability_key_name !== djinn_data.key_name) {
+                data.logger.log_message(
+                    `Djinni '${djinn_data.key_name}' has '${djinn_data.ability_key_name}' as ability_key_name, but it must be the same as its key_name.`,
+                    msg_types.ERROR
+                );
+            }
             djinni_list[djinn_data.key_name] = new Djinn(
                 djinn_data.key_name,
                 djinn_data.name,
