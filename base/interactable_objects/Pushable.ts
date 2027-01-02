@@ -10,11 +10,7 @@ import {GameEvent, game_event_origin} from "../game_events/GameEvent";
  * An interactable object that can be pushed by a ControllableChar.
  */
 export class Pushable extends InteractableObjects {
-    private static readonly DUST_COUNT = 7;
-    private static readonly DUST_RADIUS = 18;
     private static readonly PUSH_SHIFT = 16;
-    private static readonly DUST_KEY = "dust";
-    private static readonly DUST_ANIM_KEY = "spread";
     private static readonly PILLAR_IN_THE_WATER_ANCHOR_Y = 1.1;
 
     private dock_tile_position: {
@@ -300,7 +296,10 @@ export class Pushable extends InteractableObjects {
                                             char.play(char.current_action, reverse_directions[char.current_direction]);
                                             if (drop_tile.dust_animation) {
                                                 this.data.audio.play_se("misc/rock_drop");
-                                                this.dust_animation(promise_resolve);
+                                                this.spread_dust(
+                                                    get_centered_pos_in_px(this.tile_x_pos, this.data.map.tile_width),
+                                                    get_centered_pos_in_px(this.tile_y_pos, this.data.map.tile_height)
+                                                ).then(promise_resolve);
                                             } else {
                                                 this.data.audio.play_se("misc/fall_into_water");
                                                 const anim = this.play(this.current_action, "pillar_fall_into_water");
@@ -460,54 +459,6 @@ export class Pushable extends InteractableObjects {
                 });
             }
         }
-    }
-
-    /**
-     * Starts the dust animation when this interactable object fall on the ground.
-     * @param on_animation_end the animation end callback.
-     */
-    private dust_animation(on_animation_end: () => void) {
-        const promises = new Array(Pushable.DUST_COUNT);
-        const sprites = new Array(Pushable.DUST_COUNT);
-        const origin_x = get_centered_pos_in_px(this.tile_x_pos, this.data.map.tile_width);
-        const origin_y = get_centered_pos_in_px(this.tile_y_pos, this.data.map.tile_height);
-        const dust_sprite_base = this.data.info.misc_sprite_base_list[Pushable.DUST_KEY];
-        const dust_key = dust_sprite_base.getSpriteKey(Pushable.DUST_KEY);
-        for (let i = 0; i < Pushable.DUST_COUNT; ++i) {
-            const this_angle = ((Math.PI + numbers.degree60) * i) / (Pushable.DUST_COUNT - 1) - numbers.degree30;
-            const x = origin_x + Pushable.DUST_RADIUS * Math.cos(this_angle);
-            const y = origin_y + Pushable.DUST_RADIUS * Math.sin(this_angle);
-            const dust_sprite = this.data.middlelayer_group.create(origin_x, origin_y, dust_key);
-            if (this_angle < 0 || this_angle > Math.PI) {
-                this.data.middlelayer_group.setChildIndex(
-                    dust_sprite,
-                    this.data.middlelayer_group.getChildIndex(this.sprite)
-                );
-            }
-            dust_sprite.anchor.setTo(0.5, 0.5);
-            this.game.add.tween(dust_sprite).to(
-                {
-                    x: x,
-                    y: y,
-                },
-                400,
-                Phaser.Easing.Linear.None,
-                true
-            );
-            sprites[i] = dust_sprite;
-            dust_sprite_base.setAnimation(dust_sprite, Pushable.DUST_KEY);
-            const animation_key = dust_sprite_base.getAnimationKey(Pushable.DUST_KEY, Pushable.DUST_ANIM_KEY);
-            let resolve_func;
-            promises[i] = new Promise(resolve => (resolve_func = resolve));
-            dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(resolve_func);
-            dust_sprite.animations.play(animation_key);
-        }
-        Promise.all(promises).then(() => {
-            sprites.forEach(sprite => {
-                this.data.middlelayer_group.remove(sprite, true);
-            });
-            on_animation_end();
-        });
     }
 
     public custom_unset() {

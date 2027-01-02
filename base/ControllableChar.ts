@@ -41,10 +41,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     private static readonly WALK_OVER_ROPE_FRAME_RATE = 5;
     private static readonly INTERACTION_RANGE_ANGLE = numbers.degree75;
     private static readonly TIME_PER_TILE = 40;
-    private static readonly DUST_KEY = "dust";
-    private static readonly DUST_ANIM_KEY = "spread";
-    private static readonly DUST_COUNT_GROUND_HIT = 7;
-    private static readonly DUST_RADIUS_GROUND_HIT = 18;
     private static readonly default_anchor = {
         x: ControllableChar.DEFAULT_SPRITE_ANCHOR_X,
         y: ControllableChar.DEFAULT_SPRITE_ANCHOR_Y,
@@ -136,7 +132,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     public on_stair: boolean;
 
     protected filters: MapEntity["filters"] & {
-        [engine_filters.OUTLINE]: Phaser.Filter.Outline;
         [engine_filters.GLOW]: Phaser.Filter.Glow;
         [engine_filters.WATERY]: Phaser.Filter.Watery;
         [engine_filters.PIXEL_SHIFT]: Phaser.Filter.PixelShift;
@@ -210,7 +205,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
         this._ice_slide_direction = null;
         this.filters = {
             ...this.filters,
-            [engine_filters.OUTLINE]: this.game.add.filter("Outline") as Phaser.Filter.Outline,
             [engine_filters.GLOW]: this.game.add.filter("Glow") as Phaser.Filter.Glow,
             [engine_filters.WATERY]: this.game.add.filter("Watery") as Phaser.Filter.Watery,
             [engine_filters.PIXEL_SHIFT]: this.game.add.filter("PixelShift") as Phaser.Filter.PixelShift,
@@ -271,10 +265,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     /** The Phaser.Filter that sets water colors into char sprite. */
     get watery_filter() {
         return this.filters.watery;
-    }
-    /** The Phaser.Filter that activates an outline in this char sprite. */
-    get outline_filter() {
-        return this.filters.outline;
     }
     /** The Phaser.Filter that activates a glow in this char sprite. */
     get glow_filter() {
@@ -1045,116 +1035,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     }
 
     /**
-     * Sets or unsets an outline in this char. You can also use this function to update options.
-     * Otherwise, use ControllableChar.outline_filter directly.
-     * @param activate whether you want to activate the outline or not.
-     * @param options some options.
-     */
-    set_outline(
-        activate: boolean,
-        options?: {
-            /** The red color component of the outline. 0 to 1. Default 1. */
-            r?: number;
-            /** The green color component of the outline. 0 to 1. Default 1. */
-            g?: number;
-            /** The blue color component of the outline. 0 to 1. Default 1. */
-            b?: number;
-            /** If this property is true, the char will be transparent excepting the outline. Default false. */
-            keep_transparent?: boolean;
-        }
-    ) {
-        if (activate) {
-            this.manage_filter(this.outline_filter, true);
-            this.outline_filter.texture_width = this.sprite.texture.baseTexture.width;
-            this.outline_filter.texture_height = this.sprite.texture.baseTexture.height;
-            this.outline_filter.r = options?.r ?? 1.0;
-            this.outline_filter.g = options?.g ?? 1.0;
-            this.outline_filter.b = options?.b ?? 1.0;
-            if (options?.keep_transparent !== undefined) {
-                this.outline_filter.keep_transparent = options.keep_transparent;
-            }
-        } else {
-            this.manage_filter(this.outline_filter, false);
-        }
-    }
-
-    /**
-     * Blinks this char by tintint and untinting it or outlining it.
-     * @param count how many times this char will blink.
-     * @param interval the time interval between each blink.
-     * @param options some options.
-     */
-    async blink(
-        count: number,
-        interval: number,
-        options?: {
-            /** If true, the char will be outlined instead of tinted. Default is false. */
-            outline_blink?: boolean;
-            /** If 'outline_blink' is true, whether the char will be transparent or not when outlined. Default is true. */
-            transparent_outline?: boolean;
-            /** The color to tint/outline the char. */
-            color?: {
-                /** The red color component to tint. 0 to 1. Default 1. */
-                r: number;
-                /** The green color component to tint. 0 to 1. Default 1. */
-                g: number;
-                /** The blue color component to tint. 0 to 1. Default 1. */
-                b: number;
-            };
-            /** if true, will keep the color filter on blink finish. */
-            keep_filter?: boolean;
-        }
-    ) {
-        const outline = options?.outline_blink ?? false;
-        const transparent_outline = options?.transparent_outline ?? true;
-        if (!outline) {
-            this.manage_filter(this.tint_filter, true);
-        }
-        let counter = count << 1;
-        const blink_timer = this.game.time.create(false);
-        let timer_resolve;
-        const timer_promise = new Promise(resolve => (timer_resolve = resolve));
-        const r = options?.color?.r ?? 1.0;
-        const g = options?.color?.g ?? 1.0;
-        const b = options?.color?.b ?? 1.0;
-        blink_timer.loop(interval, () => {
-            if (counter % 2 === 0) {
-                if (outline) {
-                    this.set_outline(true, {
-                        keep_transparent: transparent_outline,
-                        r: r,
-                        g: g,
-                        b: b,
-                    });
-                } else {
-                    this.tint_filter.r = r;
-                    this.tint_filter.g = g;
-                    this.tint_filter.b = b;
-                }
-            } else {
-                if (outline) {
-                    this.set_outline(false);
-                } else {
-                    this.tint_filter.r = -1;
-                    this.tint_filter.g = -1;
-                    this.tint_filter.b = -1;
-                }
-            }
-            --counter;
-            if (counter === 0) {
-                blink_timer.stop();
-                timer_resolve();
-            }
-        });
-        blink_timer.start();
-        await timer_promise;
-        blink_timer.destroy();
-        if (!outline && !options?.keep_filter) {
-            this.manage_filter(this.tint_filter, false);
-        }
-    }
-
-    /**
      * Stops the char movement.
      * @param change_sprite if true, sets idle animation.
      */
@@ -1796,51 +1676,7 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
             this.play(base_actions.IDLE);
             this.data.camera.disable_shake();
         });
-        const promises = new Array(ControllableChar.DUST_COUNT_GROUND_HIT);
-        const sprites = new Array(ControllableChar.DUST_COUNT_GROUND_HIT);
-        const origin_x = this.x;
-        const origin_y = this.y;
-        const dust_sprite_base = this.data.info.misc_sprite_base_list[ControllableChar.DUST_KEY];
-        const dust_key = dust_sprite_base.getSpriteKey(ControllableChar.DUST_KEY);
-        for (let i = 0; i < ControllableChar.DUST_COUNT_GROUND_HIT; ++i) {
-            const this_angle =
-                ((Math.PI + numbers.degree60) * i) / (ControllableChar.DUST_COUNT_GROUND_HIT - 1) - numbers.degree30;
-            const x = origin_x + ControllableChar.DUST_RADIUS_GROUND_HIT * Math.cos(this_angle);
-            const y = origin_y + ControllableChar.DUST_RADIUS_GROUND_HIT * Math.sin(this_angle);
-            const dust_sprite = this.data.middlelayer_group.create(origin_x, origin_y, dust_key);
-            if (this_angle < 0 || this_angle > Math.PI) {
-                this.data.middlelayer_group.setChildIndex(
-                    dust_sprite,
-                    this.data.middlelayer_group.getChildIndex(this.sprite)
-                );
-            }
-            dust_sprite.anchor.setTo(0.5, 0.5);
-            this.game.add.tween(dust_sprite).to(
-                {
-                    x: x,
-                    y: y,
-                },
-                400,
-                Phaser.Easing.Linear.None,
-                true
-            );
-            sprites[i] = dust_sprite;
-            dust_sprite_base.setAnimation(dust_sprite, ControllableChar.DUST_KEY);
-            const animation_key = dust_sprite_base.getAnimationKey(
-                ControllableChar.DUST_KEY,
-                ControllableChar.DUST_ANIM_KEY
-            );
-            let resolve_func;
-            promises[i] = new Promise(resolve => (resolve_func = resolve));
-            dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(resolve_func);
-            dust_sprite.animations.play(animation_key);
-        }
-        Promise.all(promises).then(() => {
-            sprites.forEach(sprite => {
-                this.data.middlelayer_group.remove(sprite, true);
-            });
-            on_animation_end();
-        });
+        this.spread_dust(this.x, this.y).then(on_animation_end);
     }
 
     /**

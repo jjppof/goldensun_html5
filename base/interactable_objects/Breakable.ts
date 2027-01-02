@@ -1,5 +1,4 @@
 import {ControllableChar} from "../ControllableChar";
-import {degree30, degree60} from "../magic_numbers";
 import {base_actions, get_centered_pos_in_px} from "../utils";
 import {InteractableObjects} from "./InteractableObjects";
 
@@ -10,8 +9,7 @@ export class Breakable extends InteractableObjects {
     private static readonly DOWN_DUST_COUNT = 7;
     private static readonly DOWN_FRAME_RATE = 20;
     private static readonly BROKEN_DUST_COUNT = 8;
-    private static readonly BROKEN_DUST_RADIUS = 18;
-    private static readonly DUST_KEY = "dust";
+    private static readonly BROKEN_DUST_DURATION = 300;
 
     private _one_level_broken: boolean;
     private _two_level_broken: boolean;
@@ -45,7 +43,7 @@ export class Breakable extends InteractableObjects {
         }
     }
 
-    private first_level_break(char: ControllableChar) {
+    private async first_level_break(char: ControllableChar) {
         char.misc_busy = true;
         this._one_level_broken = true;
 
@@ -53,29 +51,9 @@ export class Breakable extends InteractableObjects {
         this.play(this.current_action, "to_break");
         this.data.audio.play_se("actions/first_break");
 
-        this.manage_filter(this.tint_filter, true);
-        let blink_counter = 4;
-        const blink_timer = this.game.time.create(false);
-        blink_timer.loop(50, async () => {
-            if (blink_counter % 2 === 0) {
-                this.tint_filter.r = 1;
-                this.tint_filter.g = 1;
-                this.tint_filter.b = 1;
-            } else {
-                this.tint_filter.r = -1;
-                this.tint_filter.g = -1;
-                this.tint_filter.b = -1;
-            }
-            --blink_counter;
-            if (blink_counter === 0) {
-                blink_timer.stop();
-                blink_timer.destroy();
-                await this.down_dust_animation(char);
-                char.misc_busy = false;
-                this.manage_filter(this.tint_filter, false);
-            }
-        });
-        blink_timer.start();
+        await this.blink(2, 50);
+        await this.down_dust_animation(char);
+        char.misc_busy = false;
     }
 
     private async break_entire_pillar(char: ControllableChar) {
@@ -106,7 +84,12 @@ export class Breakable extends InteractableObjects {
             this.sprite.visible = false;
             this._two_level_broken = true;
             this.data.camera.enable_shake();
-            await this.broken_dust_animation();
+            await this.spread_dust(
+                get_centered_pos_in_px(this.tile_x_pos, this.data.map.tile_width),
+                get_centered_pos_in_px(this.tile_y_pos, this.data.map.tile_height),
+                Breakable.BROKEN_DUST_COUNT,
+                Breakable.BROKEN_DUST_DURATION
+            );
             this.data.camera.disable_shake();
             resolve_dust();
         });
@@ -150,60 +133,18 @@ export class Breakable extends InteractableObjects {
                 true
             );
             dust_sprite_base.setAnimation(dust_sprite, Breakable.DUST_KEY);
-            const animation_key = dust_sprite_base.getAnimationKey(Breakable.DUST_KEY, "spread");
+            const animation_key = dust_sprite_base.getAnimationKey(Breakable.DUST_KEY, Breakable.DUST_ANIM_KEY);
             let resolve_func: () => void;
             promises[i] = new Promise<void>(resolve => (resolve_func = resolve));
             dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(() => {
                 dust_sprite.destroy();
                 resolve_func();
             });
-            const frame_name = dust_sprite_base.getFrameName(Breakable.DUST_KEY, "spread", 2);
+            const frame_name = dust_sprite_base.getFrameName(Breakable.DUST_KEY, Breakable.DUST_ANIM_KEY, 2);
             dust_sprite.frameName = frame_name;
             dust_sprite.animations.play(animation_key, Breakable.DOWN_FRAME_RATE);
         }
         this.data.map.sort_sprites();
-        await Promise.all(promises);
-    }
-
-    private async broken_dust_animation() {
-        const promises = new Array(Breakable.BROKEN_DUST_COUNT);
-        const sprites = new Array(Breakable.BROKEN_DUST_COUNT);
-        const origin_x = get_centered_pos_in_px(this.tile_x_pos, this.data.map.tile_width);
-        const origin_y = get_centered_pos_in_px(this.tile_y_pos, this.data.map.tile_height);
-        const dust_sprite_base = this.data.info.misc_sprite_base_list[Breakable.DUST_KEY];
-        const dust_key = dust_sprite_base.getSpriteKey(Breakable.DUST_KEY);
-        for (let i = 0; i < Breakable.BROKEN_DUST_COUNT; ++i) {
-            const this_angle = ((Math.PI + degree60) * i) / (Breakable.BROKEN_DUST_COUNT - 1) - degree30;
-            const x = origin_x + Breakable.BROKEN_DUST_RADIUS * Math.cos(this_angle);
-            const y = origin_y + Breakable.BROKEN_DUST_RADIUS * Math.sin(this_angle);
-            const dust_sprite = this.data.middlelayer_group.create(origin_x, origin_y, dust_key);
-            if (this_angle < 0 || this_angle > Math.PI) {
-                this.data.middlelayer_group.setChildIndex(
-                    dust_sprite,
-                    this.data.middlelayer_group.getChildIndex(this.sprite)
-                );
-            }
-            dust_sprite.anchor.setTo(0.5, 0.5);
-            this.game.add.tween(dust_sprite).to(
-                {
-                    x: x,
-                    y: y,
-                },
-                300,
-                Phaser.Easing.Linear.None,
-                true
-            );
-            sprites[i] = dust_sprite;
-            dust_sprite_base.setAnimation(dust_sprite, Breakable.DUST_KEY);
-            const animation_key = dust_sprite_base.getAnimationKey(Breakable.DUST_KEY, "spread");
-            let resolve_func: () => void;
-            promises[i] = new Promise<void>(resolve => (resolve_func = resolve));
-            dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(() => {
-                dust_sprite.destroy();
-                resolve_func();
-            });
-            dust_sprite.animations.play(animation_key);
-        }
         await Promise.all(promises);
     }
 }

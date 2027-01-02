@@ -40,6 +40,9 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
     private static readonly DEFAULT_SHADOW_KEYNAME = "shadow";
     private static readonly DEFAULT_SHADOW_ANCHOR_X = 0.45;
     private static readonly DEFAULT_SHADOW_ANCHOR_Y = 0.05;
+    protected static readonly DUST_KEY = "dust";
+    protected static readonly DUST_ANIM_KEY = "spread";
+    private static readonly DUST_RADIUS = 18;
     /** The properties of each filter that are saved. The filters that aren't here have none. */
     private static readonly SAVED_FILTER_SETTINGS = {
         [engine_filters.COLORIZE]: ["intensity", "color"],
@@ -99,6 +102,7 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
         [engine_filters.GRAY]: Phaser.Filter.Gray;
         [engine_filters.TINT]: Phaser.Filter.Tint;
         [engine_filters.FLAME]: Phaser.Filter.Flame;
+        [engine_filters.OUTLINE]: Phaser.Filter.Outline;
     };
     private _active_filters: {[key in engine_filters]?: boolean};
 
@@ -138,6 +142,7 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
             [engine_filters.GRAY]: this.game.add.filter("Gray") as Phaser.Filter.Gray,
             [engine_filters.TINT]: this.game.add.filter("Tint") as Phaser.Filter.Tint,
             [engine_filters.FLAME]: this.game.add.filter("Flame") as Phaser.Filter.Flame,
+            [engine_filters.OUTLINE]: this.game.add.filter("Outline") as Phaser.Filter.Outline,
         };
         this._active_filters = {};
     }
@@ -268,6 +273,10 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
     /** The Phaser.Filter that sets flame colors into the sprite. */
     get flame_filter() {
         return this.filters.flame;
+    }
+    /** The Phaser.Filter that activates an outline in the sprite. */
+    get outline_filter() {
+        return this.filters.outline;
     }
     /** An object containing which filters are active. The ones that aren't in it are not. */
     get active_filters() {
@@ -490,6 +499,116 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
     }
 
     /**
+     * Sets or unsets an outline in this entity. You can also use this function to update options.
+     * Otherwise, use MapEntity.outline_filter directly.
+     * @param activate whether you want to activate the outline or not.
+     * @param options some options.
+     */
+    set_outline(
+        activate: boolean,
+        options?: {
+            /** The red color component of the outline. 0 to 1. Default 1. */
+            r?: number;
+            /** The green color component of the outline. 0 to 1. Default 1. */
+            g?: number;
+            /** The blue color component of the outline. 0 to 1. Default 1. */
+            b?: number;
+            /** If this property is true, the sprite will be transparent excepting the outline. Default false. */
+            keep_transparent?: boolean;
+        }
+    ) {
+        if (activate) {
+            this.manage_filter(this.outline_filter, true);
+            this.outline_filter.texture_width = this.sprite.texture.baseTexture.width;
+            this.outline_filter.texture_height = this.sprite.texture.baseTexture.height;
+            this.outline_filter.r = options?.r ?? 1.0;
+            this.outline_filter.g = options?.g ?? 1.0;
+            this.outline_filter.b = options?.b ?? 1.0;
+            if (options?.keep_transparent !== undefined) {
+                this.outline_filter.keep_transparent = options.keep_transparent;
+            }
+        } else {
+            this.manage_filter(this.outline_filter, false);
+        }
+    }
+
+    /**
+     * Blinks this entity by tinting and untinting it or outlining it.
+     * @param count how many times it will blink.
+     * @param interval the time interval between each blink.
+     * @param options some options.
+     */
+    async blink(
+        count: number,
+        interval: number,
+        options?: {
+            /** If true, it will be outlined instead of tinted. Default is false. */
+            outline_blink?: boolean;
+            /** If 'outline_blink' is true, whether it will be transparent or not when outlined. Default is true. */
+            transparent_outline?: boolean;
+            /** The color to tint/outline it. */
+            color?: {
+                /** The red color component to tint. 0 to 1. Default 1. */
+                r: number;
+                /** The green color component to tint. 0 to 1. Default 1. */
+                g: number;
+                /** The blue color component to tint. 0 to 1. Default 1. */
+                b: number;
+            };
+            /** if true, will keep the color filter on blink finish. */
+            keep_filter?: boolean;
+        }
+    ) {
+        const outline = options?.outline_blink ?? false;
+        const transparent_outline = options?.transparent_outline ?? true;
+        if (!outline) {
+            this.manage_filter(this.tint_filter, true);
+        }
+        let counter = count << 1;
+        const blink_timer = this.game.time.create(false);
+        let timer_resolve;
+        const timer_promise = new Promise(resolve => (timer_resolve = resolve));
+        const r = options?.color?.r ?? 1.0;
+        const g = options?.color?.g ?? 1.0;
+        const b = options?.color?.b ?? 1.0;
+        blink_timer.loop(interval, () => {
+            if (counter % 2 === 0) {
+                if (outline) {
+                    this.set_outline(true, {
+                        keep_transparent: transparent_outline,
+                        r: r,
+                        g: g,
+                        b: b,
+                    });
+                } else {
+                    this.tint_filter.r = r;
+                    this.tint_filter.g = g;
+                    this.tint_filter.b = b;
+                }
+            } else {
+                if (outline) {
+                    this.set_outline(false);
+                } else {
+                    this.tint_filter.r = -1;
+                    this.tint_filter.g = -1;
+                    this.tint_filter.b = -1;
+                }
+            }
+            --counter;
+            if (counter === 0) {
+                blink_timer.stop();
+                timer_resolve();
+            }
+        });
+        blink_timer.start();
+        await timer_promise;
+        blink_timer.destroy();
+        if (!outline && !options?.keep_filter) {
+            this.manage_filter(this.tint_filter, false);
+        }
+    }
+
+    /**
      * Gets the settings of the filters that are active, in order to save them.
      * @returns returns the settings by filter key.
      */
@@ -530,6 +649,50 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
                 Object.assign(this.filters[filter_key], this.snapshot_info.filter_settings?.[filter_key]);
             }
         }
+    }
+
+    /**
+     * Spreads dust in a ring, like when something heavy hits the ground.
+     * @param x the x position of the center of the ring in px.
+     * @param y the y position of the center of the ring in px.
+     * @param count the number of dust sprites.
+     * @param duration the time that the dust takes to spread in ms.
+     */
+    protected async spread_dust(x: number, y: number, count: number = 7, duration: number = 400) {
+        const dust_sprite_base = this.data.info.misc_sprite_base_list[MapEntity.DUST_KEY];
+        const sprite_key = dust_sprite_base.getSpriteKey(MapEntity.DUST_KEY);
+        const animation_key = dust_sprite_base.getAnimationKey(MapEntity.DUST_KEY, MapEntity.DUST_ANIM_KEY);
+        const promises = new Array<Promise<void>>(count);
+        for (let i = 0; i < count; ++i) {
+            const angle = ((Math.PI + numbers.degree60) * i) / (count - 1) - numbers.degree30;
+            const dust_sprite: Phaser.Sprite = this.data.middlelayer_group.create(x, y, sprite_key);
+            if (angle < 0 || angle > Math.PI) {
+                //the dust in the upper half of the ring is behind this entity.
+                this.data.middlelayer_group.setChildIndex(
+                    dust_sprite,
+                    this.data.middlelayer_group.getChildIndex(this.sprite)
+                );
+            }
+            dust_sprite.anchor.setTo(0.5, 0.5);
+            this.game.add.tween(dust_sprite).to(
+                {
+                    x: x + MapEntity.DUST_RADIUS * Math.cos(angle),
+                    y: y + MapEntity.DUST_RADIUS * Math.sin(angle),
+                },
+                duration,
+                Phaser.Easing.Linear.None,
+                true
+            );
+            dust_sprite_base.setAnimation(dust_sprite, MapEntity.DUST_KEY);
+            let resolve_func: () => void;
+            promises[i] = new Promise<void>(resolve => (resolve_func = resolve));
+            dust_sprite.animations.getAnimation(animation_key).onComplete.addOnce(() => {
+                dust_sprite.destroy();
+                resolve_func();
+            });
+            dust_sprite.animations.play(animation_key);
+        }
+        await Promise.all(promises);
     }
 
     /**
