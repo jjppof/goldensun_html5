@@ -7,7 +7,6 @@ import {GoldenSun} from "./GoldenSun";
 import * as _ from "lodash";
 import {ControllableChar} from "./ControllableChar";
 import {MapEntity} from "./MapEntity";
-import {EntitySnapshot} from "./Snapshot";
 import {
     base_actions,
     directions,
@@ -1245,7 +1244,8 @@ export class Map {
                 property_info.force_char_stop_in_event,
                 property_info.force_idle_action_in_event,
                 property_info.custom_movements,
-                property_info.loop_custom_move
+                property_info.loop_custom_move,
+                snapshot_info
             );
             this.npcs.push(npc);
             if (npc.label) {
@@ -1420,9 +1420,8 @@ export class Map {
      */
     private config_interactable_object() {
         for (let i = 0; i < this.interactable_objects.length; ++i) {
-            const snapshot_info = this.data.snapshot_manager.snapshot?.map_data.interactable_objects[i];
             const interactable_object = this.interactable_objects[i];
-            interactable_object.initial_config(this, snapshot_info);
+            interactable_object.initial_config(this);
             interactable_object.initialize_related_events(this);
             if (interactable_object.is_rope_dock) {
                 (interactable_object as RopeDock).initialize_rope(this);
@@ -1433,40 +1432,33 @@ export class Map {
             } else if (interactable_object.whirlwind_source) {
                 (interactable_object as WhirlwindSource).config_whirlwind_source();
             }
-            this.config_body_tile(interactable_object, snapshot_info);
+            this.config_body_tile(interactable_object);
         }
     }
 
     /**
      * Initializes all the NPCs of this map.
-     * @param custom_pos an initial custom position for this npc in px.
      */
     private config_npc() {
-        for (let i = 0; i < this.npcs.length; ++i) {
-            const npc = this.npcs[i];
-            this.config_single_npc(npc, i);
-        }
+        this.npcs.forEach(npc => this.config_single_npc(npc));
     }
 
     /**
      * Initializes a single NPC in this map.
      * @param npc the npc to be initialized.
-     * @param map_index the map unique index of this interactable object.
      * @param custom_pos an initial custom position for this npc in px.
      */
-    config_single_npc(npc: NPC, map_index: number, custom_pos?: {x?: number; y?: number}) {
-        const snapshot_info = this.data.snapshot_manager.snapshot?.map_data.npcs[map_index];
-        npc.init_npc(this, snapshot_info, custom_pos);
-        this.config_body_tile(npc, snapshot_info);
+    config_single_npc(npc: NPC, custom_pos?: {x?: number; y?: number}) {
+        npc.init_npc(this, custom_pos);
+        this.config_body_tile(npc);
     }
 
     /**
      * Adds the collision track of a NPC or an IO that was just initialized, unless it was saved without a body.
      * @param instance the NPC or IO instance.
-     * @param snapshot_info the snapshot data of this instance, if the game is being restored.
      */
-    private config_body_tile(instance: MapEntity, snapshot_info: EntitySnapshot) {
-        if (!snapshot_info || snapshot_info.body_in_map) {
+    private config_body_tile(instance: MapEntity) {
+        if (!instance.snapshot_info || instance.snapshot_info.body_in_map) {
             this.add_body_tile(instance, instance.tile_x_pos, instance.tile_y_pos, instance.base_collision_layer);
         }
     }

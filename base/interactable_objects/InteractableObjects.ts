@@ -471,13 +471,13 @@ export class InteractableObjects extends MapEntity<InteractableObjectSnapshot> {
         this._blocking_stair_block = body;
     }
 
-    initial_config(map: Map, snapshot_info: InteractableObjectSnapshot) {
+    initial_config(map: Map) {
         this._sprite_info = this.data.info.iter_objs_sprite_base_list[this.key_name];
         if (this.psynergies_info) {
             for (let psynergy_key in this.psynergies_info) {
                 const psynergy_properties = this.psynergies_info[psynergy_key];
                 if (psynergy_properties.interaction_type === interactable_object_interaction_types.ONCE) {
-                    this.psynergy_casted[psynergy_key] = snapshot_info?.psynergy_casted[psynergy_key] ?? false;
+                    this.psynergy_casted[psynergy_key] = this.snapshot_info?.psynergy_casted[psynergy_key] ?? false;
                 }
                 if (psynergy_properties.after_psynergy_cast_events) {
                     this.create_psynergy_events(
@@ -519,11 +519,11 @@ export class InteractableObjects extends MapEntity<InteractableObjectSnapshot> {
             }
             this.sprite.x =
                 storage_pos_x ??
-                snapshot_info?.position?.x_px ??
+                this.snapshot_info?.position?.x_px ??
                 get_centered_pos_in_px(this.tile_x_pos, map.tile_width);
             this.sprite.y =
                 storage_pos_y ??
-                snapshot_info?.position?.y_px ??
+                this.snapshot_info?.position?.y_px ??
                 get_centered_pos_in_px(this.tile_y_pos, map.tile_height);
             this.sprite_info.setAnimation(this.sprite, this.current_action);
             this.restore_sprite();
@@ -549,6 +549,7 @@ export class InteractableObjects extends MapEntity<InteractableObjectSnapshot> {
             this.set_shadow(this.data.middlelayer_group);
             this.shadow.x = this.snapshot_info?.shadow.x ?? this.x;
             this.shadow.y = this.snapshot_info?.shadow.y ?? this.y;
+            this.shadow.visible = this.sprite.visible;
         }
     }
 

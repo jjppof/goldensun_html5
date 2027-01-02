@@ -41,10 +41,6 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     private static readonly WALK_OVER_ROPE_FRAME_RATE = 5;
     private static readonly INTERACTION_RANGE_ANGLE = numbers.degree75;
     private static readonly TIME_PER_TILE = 40;
-    private static readonly default_anchor = {
-        x: ControllableChar.DEFAULT_SPRITE_ANCHOR_X,
-        y: ControllableChar.DEFAULT_SPRITE_ANCHOR_Y,
-    };
 
     private _is_npc: boolean;
 
@@ -368,8 +364,8 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
         initial_x_px?: number,
         initial_y_px?: number
     ) {
-        anchor_x = anchor_x ?? ControllableChar.default_anchor.x;
-        anchor_y = anchor_y ?? ControllableChar.default_anchor.y;
+        anchor_x = anchor_x ?? ControllableChar.DEFAULT_SPRITE_ANCHOR_X;
+        anchor_y = anchor_y ?? ControllableChar.DEFAULT_SPRITE_ANCHOR_Y;
         this._sprite_info = sprite_info;
         if (this.current_action) {
             const sprite_key = this.sprite_info.getSpriteKey(this.current_action);
@@ -400,16 +396,13 @@ export abstract class ControllableChar extends MapEntity<NPCSnapshot> {
     }
 
     /**
-     * Reset anchor values to default.
-     * @param property define whether it is y or x anchor property.
+     * Resets the anchor to the values that this char was created with. Without them, to the default ones.
      */
-    reset_anchor(property?: "x" | "y") {
-        if (property !== undefined && ["x", "y"].includes(property)) {
-            this.sprite.anchor[property] = ControllableChar.default_anchor[property];
-        } else {
-            this.sprite.anchor.x = ControllableChar.default_anchor.x;
-            this.sprite.anchor.y = ControllableChar.default_anchor.y;
-        }
+    reset_anchor() {
+        this.sprite.anchor.setTo(
+            this.anchor_x ?? ControllableChar.DEFAULT_SPRITE_ANCHOR_X,
+            this.anchor_y ?? ControllableChar.DEFAULT_SPRITE_ANCHOR_Y
+        );
     }
 
     /**

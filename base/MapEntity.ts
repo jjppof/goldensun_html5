@@ -623,25 +623,26 @@ export abstract class MapEntity<SnapshotInfo extends EntitySnapshot = EntitySnap
     }
 
     /**
-     * Puts the sprite in the state that it was when the game was saved and plays its current animation. If the game
-     * isn't being restored, only plays the animation.
+     * Plays the current animation. If the game is being restored, also puts the sprite in the state that it was when the
+     * game was saved.
      */
     protected restore_sprite() {
+        const animation = this.play();
         if (!this.snapshot_info) {
-            this.play();
             return;
+        }
+        if (!this.snapshot_info.anim_is_playing) {
+            //yes, it's necessary to play before stopping it. Otherwise, the animations of the sprite wouldn't be set.
+            animation?.stop();
+            if (this.snapshot_info.frame) {
+                this.sprite.frameName = this.snapshot_info.frame;
+            }
         }
         if (this.snapshot_info.send_to_back !== null) {
             this.sprite.send_to_back = this.snapshot_info.send_to_back;
         }
         if (this.snapshot_info.send_to_front !== null) {
             this.sprite.send_to_front = this.snapshot_info.send_to_front;
-        }
-        if (this.snapshot_info.frame) {
-            this.sprite.frameName = this.snapshot_info.frame;
-        }
-        if (this.snapshot_info.anim_is_playing) {
-            this.play();
         }
         for (let filter_key in this.filters) {
             if (this.snapshot_info.active_filters?.[filter_key]) {

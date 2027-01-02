@@ -107,7 +107,7 @@ export class MainCharsJoinSplitEvent extends GameEvent {
         const map_index = this.data.map.npcs.length;
         const main_char = this.data.map.create_npc(null, npc_config, false, map_index);
         if (main_char) {
-            this.data.map.config_single_npc(main_char, map_index, {
+            this.data.map.config_single_npc(main_char, {
                 x: this.data.hero.x,
                 y: this.data.hero.y,
             });

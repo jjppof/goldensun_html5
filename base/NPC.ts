@@ -194,7 +194,8 @@ export class NPC extends ControllableChar {
         force_char_stop_in_event: boolean,
         force_idle_action_in_event: boolean,
         custom_movement: NPC["_custom_movements"],
-        loop_custom_move: boolean
+        loop_custom_move: boolean,
+        snapshot_info: NPCSnapshot
     ) {
         super(
             game,
@@ -216,6 +217,7 @@ export class NPC extends ControllableChar {
                 scale_x: scale_x,
                 scale_y: scale_y,
                 storage_keys: storage_keys,
+                snapshot_info: snapshot_info,
             },
             enable_footsteps,
             walk_speed,
@@ -695,10 +697,9 @@ export class NPC extends ControllableChar {
     /**
      * Initializes this NPC.
      * @param map the map that's being mounted.
-     * @param snapshot_info the snapshot data of this npc.
      * @param custom_pos an initial custom position for this npc in px.
      */
-    init_npc(map: Map, snapshot_info?: NPCSnapshot, custom_pos?: {x?: number; y?: number}) {
+    init_npc(map: Map, custom_pos?: {x?: number; y?: number}) {
         const npc_db = this.data.dbs.npc_db[this.key_name];
         const npc_sprite_info =
             this.sprite_misc_db_key !== undefined
@@ -725,8 +726,8 @@ export class NPC extends ControllableChar {
             this.anchor_y ?? npc_db.anchor_y,
             this.scale_x ?? npc_db.scale_x,
             this.scale_y ?? npc_db.scale_y,
-            custom_pos?.x ?? snapshot_info?.position.x_px,
-            custom_pos?.y ?? snapshot_info?.position.y_px
+            custom_pos?.x ?? this.snapshot_info?.position.x_px,
+            custom_pos?.y ?? this.snapshot_info?.position.y_px
         );
         this._initial_x = this.sprite.x;
         this._initial_y = this.sprite.y;
@@ -756,17 +757,7 @@ export class NPC extends ControllableChar {
             return;
         }
         this.game.physics.p2.enable(this.sprite, false);
-        //Important to be after the previous command
-        if (this.data.dbs.npc_db[this.key_name].anchor_x !== undefined) {
-            this.sprite.anchor.x = this.data.dbs.npc_db[this.key_name].anchor_x;
-        } else {
-            this.reset_anchor("x");
-        }
-        if (this.data.dbs.npc_db[this.key_name].anchor_y !== undefined) {
-            this.sprite.anchor.y = this.data.dbs.npc_db[this.key_name].anchor_y;
-        } else {
-            this.reset_anchor("y");
-        }
+        this.reset_anchor(); //Important to be after the previous command
         this.sprite.body.clearShapes();
         if (this.data.map.is_world_map) {
             this.sprite.body.setCircle(this.body_radius, 0, 0);
