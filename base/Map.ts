@@ -985,6 +985,12 @@ export class Map {
         new_col_index: number,
         instance: MapEntity
     ) {
+        const old_bodies_positions = this._bodies_positions[this.current_bounding_box_id][old_col_index];
+        const old_location_key = IntegerPairKey.get_key(old_x, old_y);
+        if (old_bodies_positions && !old_bodies_positions[old_location_key]?.includes(instance)) {
+            //its body was removed from this map, so there's nothing to track.
+            return;
+        }
         this.remove_body_tile(instance, old_x, old_y, old_col_index);
         this.add_body_tile(instance, new_x, new_y, new_col_index);
     }
@@ -1019,14 +1025,12 @@ export class Map {
         x_tile = x_tile ?? instance.tile_x_pos;
         y_tile = y_tile ?? instance.tile_y_pos;
         collision_layer = collision_layer ?? instance.base_collision_layer;
-        if (collision_layer in this._bodies_positions[this.current_bounding_box_id]) {
-            const location_key = IntegerPairKey.get_key(x_tile, y_tile);
-            this._bodies_positions[this.current_bounding_box_id][collision_layer][location_key] =
-                this._bodies_positions[this.current_bounding_box_id][collision_layer][location_key].filter(
-                    inst => inst !== instance
-                );
-            if (!this._bodies_positions[this.current_bounding_box_id][collision_layer][location_key].length) {
-                delete this._bodies_positions[this.current_bounding_box_id][collision_layer][location_key];
+        const bodies_positions = this._bodies_positions[this.current_bounding_box_id][collision_layer];
+        const location_key = IntegerPairKey.get_key(x_tile, y_tile);
+        if (bodies_positions && location_key in bodies_positions) {
+            bodies_positions[location_key] = bodies_positions[location_key].filter(inst => inst !== instance);
+            if (!bodies_positions[location_key].length) {
+                delete bodies_positions[location_key];
             }
         }
     }
