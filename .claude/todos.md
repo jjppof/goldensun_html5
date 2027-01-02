@@ -8,6 +8,12 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 
 1. **The shop and the item menu log errors about Sheba**, whose `idle` action has eight directions in `npc_db.json`, but only one in its spritesheet. *Postponed* until her whole spritesheet is made.
 
+## Bugs that need content the demo doesn't have
+
+1. **Pixel particles on a map are only drawn in its top left corner**: 480x160 px, or the size of the game canvas when `resize_renderer` is false, as in the `grant_ability` event.
+2. **Some particle options throw errors**: `animation` and `"random_in_zone": false` in an emitter, and `gravity_well` along with `transforms`.
+3. **Others do only a part of what they should**: `random_animation_start` changes only the first frame, a point of `transform_control` can't add a transform without leaving out another, and the `duration` in the `control` of a `target` changes for all the particles.
+
 ## Types
 
 - Give types to the events, NPCs and interactable objects written in the map files. Their settings are `any`, and that's why most of the constructors in `game_events/` and `tile_events/` have untyped parameters.
@@ -30,7 +36,7 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 - Pass the database entry to the constructors that take 20 to 55 positional arguments, such as `Ability`, `Item`, `NPC` and `BattleAnimation`, now that the entries have types.
 - Remove the repeated logic for buying an item, marked with a todo in `BuyArtifactsMenu.ts`.
 - Avoid creating four arrays on each call of `sort_sprites()` in `Map.ts`.
-- Remove the effect types `flee` and `encounters` from `Effect.ts`, or make them work. The engine accepts them, but they don't do anything.
+- Remove the effect types `flee` and `encounters` from `Effect.ts`, and the `spacing` of the emitters from `ParticlesWrapper.ts`, or make them work. The engine accepts them, but they don't do anything.
 
 ## Features
 
@@ -39,10 +45,3 @@ Only what is still open. When an item is done or dropped, remove it. Don't write
 - Let enemies revive their allies. `EnemyAI.ts` skips those abilities.
 - Battle animation recipes: `duration` for the tint and glow filters, an effect for `thickness` in `lighting_sequence` and for `value` in `misc_sequence`, and `"color": "element"` outside the casting recipes.
 - Create the abilities that classes name but don't exist, and the item `vial`. They're under "Known gaps" in `.claude/specs/data-files.md`.
-
-## Wiki
-
-- Add the properties it still lacks. The types explain them:
-  - NPCs: `initial_animation`, in `actions`
-  - Battle animations: `shift_direction` and `round_final_value`, in `x_sequence` and the ones like it
-  - Particles: about 30, such as `transform_control`, `gravity_well`, `radiate`, `tween_emitter` and `random_animation_start`

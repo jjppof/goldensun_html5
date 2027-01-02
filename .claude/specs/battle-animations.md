@@ -29,9 +29,13 @@ The wiki documents nearly every recipe property on `Battle-animations`, particle
 
 ## Properties that aren't on the wiki
 
-- `shift_direction` (next to `shift`): for a `to` such as `"targets"`, a positive `shift` goes towards the center of the screen with `"in_center"`, and away from it with `"out_center"`, whichever side the fighter is on.
-- `round_final_value` (next to `to`): rounds the final value down.
-- `thickness` in `lighting_sequence` and `value` in `misc_sequence`: the types accept them, but they have no effect.
+`thickness` in `lighting_sequence` and `value` in `misc_sequence` are accepted, but they have no effect.
+
+The particle ones below are left out on purpose, since they're advanced or rarely needed:
+
+- Emitter: `x_step` and `y_step` (px between the particles of an emission), `radiate` (a random direction between two angles, clockwise from 0, which is up), `radiateFrom` (away from a point), `dynamic_pos` (follows a fighter that moves), `hue_angle` (in rad, only for sprites), `resize_renderer`.
+- `target`: `speed` (`"linear"` slows down and `"reverse"` speeds up), `control` (points that multiply the velocity, and with `refresh_target` it aims again until the next point), `dynamic_pos`.
+- `transforms`, in the emitter, gives each particle several sets of position, velocity and scale. It's shown at the average of the active ones, which `transform_control` sets in the particle, from a point with `x` 0 on. `target` moves only the one of its `transform_key`, and needs a `velocity` too. Only `fire` uses them.
 
 ## Why an animation hangs
 
